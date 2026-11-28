@@ -41,8 +41,15 @@ sign-in pauses for 15 minutes after 5 wrong attempts.
 
 ```
 npm run dev          # development, with hot reload
-npm run dist:win     # build the Windows installer into release\
+npm run dist:win     # build the Windows installer into release\ (normally GitHub does this)
 ```
+
+## Releases and automatic updates
+
+Merging a change under `admin-system/` into `main` runs `.github/workflows/admin-release.yml`, which
+builds the installer on Windows and publishes it as GitHub release `v1.0.<run number>`. Installed apps
+check for a new release on start and every 4 hours (`electron/updater.js`), download it in the background
+and ask to restart. The sidebar shows the version and a **Check for updates** link.
 
 ## Preview with sample data
 
