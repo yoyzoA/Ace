@@ -6,6 +6,7 @@ on:
     paths:
       - 'ecommerce-store/**'
       - '.github/workflows/deploy.yml'
+      - '!**/*.md'
 
 permissions:
   id-token: write

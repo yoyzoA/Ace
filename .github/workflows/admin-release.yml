@@ -8,6 +8,7 @@ on:
     paths:
       - 'admin-system/**'
       - '.github/workflows/admin-release.yml'
+      - '!**/*.md'
   workflow_dispatch:
 
 permissions:
