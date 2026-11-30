@@ -24,6 +24,7 @@ or with **Whish**. There are no card payments. Staff confirm and deliver orders 
 11. [Security](#11-security)
 12. [Bulk catalog scripts](#12-bulk-catalog-scripts)
 13. [Troubleshooting](#13-troubleshooting)
+14. [QuickBooks stock sync](#14-quickbooks-stock-sync)
 
 ---
 
@@ -381,3 +382,12 @@ links work. For one-off edits, use the admin app instead.
 | PowerShell: "running scripts is disabled" | Use `npm.cmd` instead of `npm` |
 | Building the installer on your PC fails on winCodeSign | Not needed any more; GitHub builds it. If you must, `signAndEditExecutable: false` is already set |
 | A page link like `/second-hand` gives an error when opened directly | Set the CloudFront 403 → `/index.html` (200) error response (section 11) |
+
+---
+
+## 14. QuickBooks stock sync
+
+QuickBooks 2015 on the shop's QuickBooks PC is the master for stock and prices. Every morning at 10:00
+that PC exports its items, Claude matches them to website products and writes a change list, and the PC
+checks and applies it: stock, prices, and new items as hidden drafts. A report follows. If the PC is off,
+that day is skipped. Setup, safety checks and day-to-day use: [`stock-sync/README.md`](stock-sync/README.md).

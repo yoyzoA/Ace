@@ -1,0 +1,11 @@
+{
+  "companyFile": "C:\\Users\\Public\\Documents\\Intuit\\QuickBooks\\Company Files\\ACE.QBW",
+  "mongodbUri": "PASTE the stock-sync database connection string here",
+  "github": {
+    "owner": "yoyzoA",
+    "repo": "ace-stock-sync",
+    "token": "PASTE the GitHub token here"
+  },
+  "mode": "preview",
+  "waitMinutes": 75
+}
