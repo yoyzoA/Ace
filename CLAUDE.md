@@ -12,6 +12,7 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 - `ecommerce-store/backend`: Express and Mongoose store API on Elastic Beanstalk `Ace-Website-env` (**eu-central-1, Frankfurt**), behind CloudFront `d3gq8urup3ba6k.cloudfront.net`. Public routes: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`.
 - `admin-system/admin-desktop-app`: Electron 29 + React. It spawns `admin-system/admin-backend`, an Express server on 127.0.0.1:4000 that talks to MongoDB Atlas and S3 directly.
 - Database: MongoDB Atlas (`products`, `orders`, `categories`, `brands`).
+- `stock-sync`: daily QuickBooks 2015 → website sync. Runs on the QuickBooks PC (**Windows 7/8, Node 12**: no `?.`/`??`) and through the private repo `yoyzoA/ace-stock-sync`, where Claude's 10:15 routine writes the change list. See `stock-sync/README.md`. Never weaken `stock-sync/lib/plan.js` checks.
 
 ## Who you're working with
 

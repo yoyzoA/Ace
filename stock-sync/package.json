@@ -1,0 +1,17 @@
+{
+  "name": "ace-stock-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily QuickBooks Desktop to acecomputerslb.com stock and price sync",
+  "main": "sync.js",
+  "engines": { "node": ">=12.9" },
+  "scripts": {
+    "test-connections": "node sync.js test",
+    "run-sync": "node sync.js run",
+    "selftest": "node selftest/run.js"
+  },
+  "dependencies": {
+    "fast-xml-parser": "3.21.1",
+    "mongodb": "4.17.2"
+  }
+}
