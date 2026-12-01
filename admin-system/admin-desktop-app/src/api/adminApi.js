@@ -46,7 +46,8 @@ export const setUnauthorizedHandler = (handler) => {
 
 const client = axios.create({ baseURL: API_BASE_URL, timeout: 20000 });
 
-client.interceptors.request.use((config) => {
+client.interceptors.request.use(async (config) => {
+  await waitForServer();
   const token = storage.get();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -57,6 +58,7 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error?.code === 'ERR_NETWORK') serverReady = false; // check again on the next request
     if (error.response?.status === 401) {
       clearToken();
       onUnauthorized();
@@ -65,6 +67,45 @@ client.interceptors.response.use(
   }
 );
 
+/*
+  The desktop app starts the admin server itself, and it needs a few seconds (longer on a slow
+  connection) to reach the database. Wait for it instead of failing straight away, and if it
+  couldn't start, show the reason the app found.
+*/
+const shell = typeof window !== 'undefined' ? window.adminShell : undefined;
+let serverReady = false;
+
+export class ServerProblem extends Error {
+  constructor(message, detail) {
+    super(message);
+    this.serverProblem = true;
+    this.detail = detail;
+  }
+}
+
+export const waitForServer = async (maxSeconds = 90) => {
+  if (MOCK_MODE || serverReady || !shell?.backendStatus) return;
+  const until = Date.now() + maxSeconds * 1000;
+  while (Date.now() < until) {
+    const status = await shell.backendStatus();
+    if (status.state === 'ready') {
+      serverReady = true;
+      return;
+    }
+    if (status.state === 'failed') throw new ServerProblem(status.message, status.detail);
+    if (status.state === 'stopped') await shell.restartBackend();
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new ServerProblem("The admin server is taking too long to connect to the database. Check that you're online, then try again.");
+};
+
+export const restartServer = async () => {
+  serverReady = false;
+  if (shell?.restartBackend) await shell.restartBackend();
+};
+
+export const openServerLog = () => shell?.openServerLog?.();
+
 let mock = null;
 const useMock = async () => {
   if (!mock) mock = await import('./mockApi');
@@ -72,6 +113,7 @@ const useMock = async () => {
 };
 
 export const getErrorMessage = (error) => {
+  if (error?.serverProblem) return error.message;
   if (error?.response?.data?.message) return error.response.data.message;
   if (error?.code === 'ERR_NETWORK') return "Can't reach the admin server. Check that it's running and you're online.";
   return error?.message || 'Something went wrong.';
@@ -79,6 +121,7 @@ export const getErrorMessage = (error) => {
 
 export const login = async (email, password) => {
   if (MOCK_MODE) return { token: 'mock' };
+  await waitForServer();
   const response = await axios.post(`${API_BASE_URL}/admin/auth/login`, { email, password });
   setToken(response.data.token);
   return response.data;

@@ -10,6 +10,22 @@ let mainWindow = null;
 let setupWindow = null;
 const BACKEND_PORT = '4000';
 let backendLog = '';
+// What the login screen shows while the admin server starts: starting, ready or failed (with the reason).
+let backendState = { state: 'stopped', message: '', detail: '' };
+
+// Keeps a small log of the admin server next to the settings, for troubleshooting.
+const appendServerLog = (text) => {
+  try {
+    const dir = path.join(app.getPath('userData'), 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'admin-server.log');
+    if (fs.existsSync(file) && fs.statSync(file).size > 1024 * 1024) fs.renameSync(file, file + '.old');
+    // never write the database password
+    fs.appendFileSync(file, text.replace(/(mongodb(\+srv)?:\/\/[^:\s]+:)[^@\s]+@/g, '$1****@'));
+  } catch {
+    /* logging must never break the app */
+  }
+};
 
 // Turns the admin server's startup error into something a person can act on.
 const explainBackendFailure = (log) => {
@@ -61,6 +77,8 @@ const startBackend = () => {
   };
 
   backendLog = '';
+  backendState = { state: 'starting', message: 'Connecting to the database…', detail: '' };
+  appendServerLog(`\n--- ${new Date().toISOString()} starting admin server (app ${app.getVersion()}) ---\n`);
   backendProcess = spawn(process.execPath, [entryPoint], {
     cwd: backendPath,
     env,
@@ -68,7 +86,10 @@ const startBackend = () => {
     windowsHide: true
   });
   const keepLog = (chunk) => {
-    backendLog = (backendLog + chunk.toString()).slice(-4000);
+    const text = chunk.toString();
+    backendLog = (backendLog + text).slice(-4000);
+    appendServerLog(text);
+    if (/Admin backend running/.test(text)) backendState = { state: 'ready', message: '', detail: '' };
   };
   backendProcess.stdout.on('data', (chunk) => {
     keepLog(chunk);
@@ -85,26 +106,14 @@ const startBackend = () => {
     if (thisProcess.stoppedOnPurpose) return;
     if (code !== null && code !== 0) {
       console.error(`Admin backend exited with code ${code}.`);
-      const detail = backendLog.split(/\r?\n/).filter((line) => /error|Error|failed/.test(line)).slice(-3).join('\n');
-      dialog
-        .showMessageBox(mainWindow || undefined, {
-          type: 'error',
-          title: 'ACE Admin',
-          message: explainBackendFailure(backendLog),
-          detail: detail ? `Details:\n${detail.slice(0, 600)}` : undefined,
-          buttons: ['Try again', 'Open settings', 'Close'],
-          defaultId: 0,
-          cancelId: 2
-        })
-        .then(({ response }) => {
-          if (response === 0) {
-            startBackend();
-            setTimeout(() => mainWindow?.reload(), 4000);
-          } else if (response === 1) {
-            openSetupWindow();
-          }
-        })
-        .catch(() => {});
+      const detail = backendLog
+        .split(/\r?\n/)
+        .filter((line) => /error|Error|failed/.test(line))
+        .slice(-3)
+        .join('\n')
+        .replace(/(mongodb(\+srv)?:\/\/[^:\s]+:)[^@\s]+@/g, '$1****@')
+        .slice(0, 600);
+      backendState = { state: 'failed', message: explainBackendFailure(backendLog), detail };
     } else if (signal) {
       console.error(`Admin backend exited with signal ${signal}.`);
     }
@@ -113,6 +122,7 @@ const startBackend = () => {
   thisProcess.on('error', (error) => {
     if (backendProcess === thisProcess) backendProcess = null;
     console.error('Failed to start admin backend.', error);
+    backendState = { state: 'failed', message: 'The admin server could not start. Reinstall ACE Admin.', detail: String(error && error.message) };
   });
 };
 
@@ -124,6 +134,7 @@ const stopBackend = () =>
       return;
     }
     backendProcess.stoppedOnPurpose = true;
+    backendState = { state: 'stopped', message: '', detail: '' };
     backendProcess.once('exit', () => resolve());
     backendProcess.kill();
     backendProcess = null;
@@ -223,6 +234,13 @@ const registerIpcHandlers = () => {
 
   ipcMain.handle('settings:open', () => openSetupWindow());
   ipcMain.handle('app:version', () => app.getVersion());
+  ipcMain.handle('backend:status', () => backendState);
+  ipcMain.handle('backend:restart', async () => {
+    await stopBackend();
+    startBackend();
+    return backendState;
+  });
+  ipcMain.handle('backend:openLog', () => shell.openPath(path.join(app.getPath('userData'), 'logs', 'admin-server.log')));
   ipcMain.handle('updates:check', () => updater.check(true));
 
   // Current values for the setup form. The password and signing key stay hidden.

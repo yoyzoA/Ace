@@ -1,26 +1,39 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { getErrorMessage, login } from '../api/adminApi';
+import { getErrorMessage, login, openServerLog, restartServer } from '../api/adminApi';
 
 export default function Login({ onSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
+  const [problem, setProblem] = useState(null); // the admin server couldn't start
+  const [phase, setPhase] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    setProblem(null);
     setSubmitting(true);
+    const slow = setTimeout(() => setPhase('Connecting to the database…'), 1500);
     try {
       await login(email.trim(), password);
       onSuccess();
     } catch (err) {
-      setError(err.response?.status === 401 ? 'That email and password don’t match.' : getErrorMessage(err));
+      if (err?.serverProblem) setProblem({ message: err.message, detail: err.detail });
+      else setError(err.response?.status === 401 ? 'That email and password don’t match.' : getErrorMessage(err));
     } finally {
+      clearTimeout(slow);
+      setPhase('');
       setSubmitting(false);
     }
+  };
+
+  const retry = async () => {
+    setProblem(null);
+    await restartServer();
+    handleSubmit({ preventDefault() {} });
   };
 
   return (
@@ -84,6 +97,24 @@ export default function Login({ onSuccess }) {
               </button>
             </div>
           </div>
+          {problem ? (
+            <div className="space-y-3 rounded-lg bg-dangerSoft px-3 py-3 text-sm text-danger" role="alert">
+              <p className="font-semibold">The app couldn’t start its connection.</p>
+              <p>{problem.message}</p>
+              {problem.detail ? <p className="break-words font-mono text-[11px] opacity-80">{problem.detail}</p> : null}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-primary px-3 py-1.5 text-xs" onClick={retry}>
+                  Try again
+                </button>
+                <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={() => window.adminShell?.openSettings()}>
+                  Connection settings
+                </button>
+                <button type="button" className="btn-ghost px-3 py-1.5 text-xs" onClick={openServerLog}>
+                  Open log
+                </button>
+              </div>
+            </div>
+          ) : null}
           {error ? (
             <p className="rounded-lg bg-dangerSoft px-3 py-2 text-sm text-danger" role="alert">
               {error}
@@ -91,7 +122,7 @@ export default function Login({ onSuccess }) {
           ) : null}
           <button type="submit" className="btn-primary w-full py-2.5" disabled={submitting}>
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {submitting ? 'Signing in…' : 'Sign in'}
+            {submitting ? phase || 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </div>
