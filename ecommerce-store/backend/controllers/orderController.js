@@ -95,7 +95,7 @@ const reserveItemsWithSession = async (cartItems, session) => {
     );
 
     if (!result || result.matchedCount === 0) {
-      throw createHttpError(409, 'Insufficient stock for one or more items.');
+      throw createHttpError(409, "We don't have that many of one of these items right now. Lower the quantity, or call or WhatsApp us.");
     }
   }
 };
@@ -121,7 +121,7 @@ const reserveItemsWithoutTransaction = async (cartItems, reservedLog) => {
     );
 
     if (!result || result.matchedCount === 0) {
-      throw createHttpError(409, 'Insufficient stock for one or more items.');
+      throw createHttpError(409, "We don't have that many of one of these items right now. Lower the quantity, or call or WhatsApp us.");
     }
 
     reservedLog.push(item);
@@ -154,7 +154,7 @@ const createOrderWithTransaction = async (payload) => {
       payload.items.forEach((item) => {
         const product = productMap.get(item.productId);
         if (!product || getAvailable(product) < item.quantity) {
-          throw createHttpError(409, 'Insufficient stock for one or more items.');
+          throw createHttpError(409, "We don't have that many of one of these items right now. Lower the quantity, or call or WhatsApp us.");
         }
       });
 
@@ -201,7 +201,7 @@ const createOrderWithoutTransaction = async (payload) => {
   payload.items.forEach((item) => {
     const product = productMap.get(item.productId);
     if (!product || getAvailable(product) < item.quantity) {
-      throw createHttpError(409, 'Insufficient stock for one or more items.');
+      throw createHttpError(409, "We don't have that many of one of these items right now. Lower the quantity, or call or WhatsApp us.");
     }
   });
 

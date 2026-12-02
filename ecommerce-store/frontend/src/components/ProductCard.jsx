@@ -6,7 +6,6 @@ import { formatPrice } from '../utils/formatters';
 import { isSecondHand } from '../data/collections';
 import { getAvailableStock } from '../utils/inventory';
 
-const LOW_STOCK = 3;
 
 const ProductCard = ({ product }) => {
   const specs = product.specs?.slice(0, 2) || [];
@@ -14,7 +13,6 @@ const ProductCard = ({ product }) => {
   const available = getAvailableStock(product);
   const isOutOfStock = available <= 0;
   const secondHand = isSecondHand(product);
-  const isLowStock = !isOutOfStock && available <= LOW_STOCK;
   const { addItem } = useCart();
   const [justAdded, setJustAdded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -58,15 +56,11 @@ const ProductCard = ({ product }) => {
             </div>
           )}
 
-          {(isOutOfStock || isLowStock || product.featured || secondHand) && (
+          {(isOutOfStock || product.featured || secondHand) && (
             <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
               {isOutOfStock ? (
                 <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-accentWarm shadow-sm">
                   Out of stock
-                </span>
-              ) : isLowStock ? (
-                <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-accentWarm shadow-sm">
-                  {`Only ${available} left`}
                 </span>
               ) : null}
               {secondHand && (

@@ -12,7 +12,6 @@ import { usePageStatus } from '../hooks/usePageStatus';
 import { siteConfig } from '../data/siteConfig';
 import { getAvailableStock } from '../utils/inventory';
 
-const LOW_STOCK = 3;
 
 const StockLine = ({ available }) => {
   if (available <= 0) {
@@ -20,14 +19,6 @@ const StockLine = ({ available }) => {
       <p className="flex items-center gap-2 text-sm font-semibold text-accentWarm">
         <span className="h-2 w-2 rounded-full bg-accentWarm" aria-hidden="true" />
         Out of stock
-      </p>
-    );
-  }
-  if (available <= LOW_STOCK) {
-    return (
-      <p className="flex items-center gap-2 text-sm font-semibold text-accentWarm">
-        <span className="h-2 w-2 rounded-full bg-accentWarm" aria-hidden="true" />
-        {`Only ${available} left in stock`}
       </p>
     );
   }
@@ -263,7 +254,7 @@ const ProductDetails = () => {
                     {isOutOfStock
                       ? 'Out of stock'
                       : maxAddable <= 0
-                        ? 'All available stock is in your cart'
+                        ? 'That’s the most you can order online. Call or WhatsApp us for more.'
                         : 'Add to cart'}
                   </button>
                 </div>

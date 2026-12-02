@@ -4,6 +4,20 @@ const Product = require('../models/Product');
 // Products are visible unless explicitly hidden (older documents have no field).
 const VISIBLE = { published: { $ne: false } };
 
+/*
+  Customers only see whether a product is in stock, never how many units there are.
+  Stock and reserved counts stay in the database for the admin app.
+*/
+const toPublic = (doc) => {
+  const product = typeof doc.toJSON === 'function' ? doc.toJSON() : { ...doc };
+  const stock = Number(product.stock) || 0;
+  const reserved = Number(product.reserved) || 0;
+  delete product.stock;
+  delete product.reserved;
+  product.inStock = stock - reserved > 0;
+  return product;
+};
+
 const buildFilters = (query) => {
   const filters = { ...VISIBLE };
 
@@ -41,7 +55,7 @@ const getProducts = async (req, res) => {
     const filters = buildFilters(req.query);
     const products = await Product.find(filters).sort({ createdAt: -1 });
 
-    res.json({ data: products });
+    res.json({ data: products.map(toPublic) });
   } catch (error) {
     console.error('Failed to fetch products', error);
     res.status(500).json({ error: 'Failed to fetch products' });
@@ -62,7 +76,7 @@ const getProductById = async (req, res) => {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    return res.json({ data: product });
+    return res.json({ data: toPublic(product) });
   } catch (error) {
     console.error('Failed to fetch product', error);
     return res.status(500).json({ error: 'Failed to fetch product' });

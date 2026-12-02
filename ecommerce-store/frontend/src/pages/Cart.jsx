@@ -181,7 +181,7 @@ const Cart = () => {
                       {item.product
                         ? item.available <= 0
                           ? 'Out of stock. Remove it to check out.'
-                          : `Only ${item.available} in stock. Lower the quantity to check out.`
+                          : `You can order up to ${item.available} online. Lower the quantity, or call or WhatsApp us for more.`
                         : 'No longer in the catalog. Remove it to check out.'}
                     </p>
                   ) : null}
