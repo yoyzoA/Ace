@@ -15,7 +15,7 @@ const Footer = () => (
     <div className="container grid grid-cols-2 gap-x-6 gap-y-10 py-14 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
       <div className="col-span-2 max-w-sm space-y-4 lg:col-span-1">
         <Link to="/" className="inline-flex" aria-label={`${siteConfig.name} home`}>
-          <Logo className="h-12" />
+          <Logo className="h-12" festiveClassName="h-20" />
         </Link>
         <p className="text-sm text-muted">{siteConfig.tagline}</p>
         <p className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-accent">

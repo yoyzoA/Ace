@@ -115,7 +115,7 @@ const Navbar = () => {
           </button>
 
           <Link to="/" className="flex shrink-0 items-center" aria-label={`${siteConfig.name} home`}>
-            <Logo className="h-9 lg:h-11" />
+            <Logo className="h-9 lg:h-11" festiveClassName="h-[3.25rem] lg:h-16" />
           </Link>
 
           <nav className="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Main">
@@ -163,7 +163,7 @@ const Navbar = () => {
           />
           <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-white shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-line px-4">
-              <Logo className="h-9" />
+              <Logo className="h-9" festiveClassName="h-[3.25rem]" />
               <button
                 type="button"
                 className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-mist"
