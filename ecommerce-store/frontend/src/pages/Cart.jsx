@@ -7,6 +7,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPrice } from '../utils/formatters';
 import { getAvailableStock } from '../utils/inventory';
 import Breadcrumbs from '../components/Breadcrumbs';
+import { getPrice, isOnSale } from '../utils/pricing';
 
 const Cart = () => {
   usePageMeta({
@@ -67,7 +68,7 @@ const Cart = () => {
       items.map((item) => {
         const product = productMap.get(item.productId);
         const available = product ? getAvailableStock(product) : 0;
-        const lineTotal = product ? product.price * item.quantity : 0;
+        const lineTotal = product ? getPrice(product) * item.quantity : 0;
         return {
           ...item,
           product,
@@ -168,7 +169,7 @@ const Cart = () => {
                         )}
                       </h2>
                       {item.product ? (
-                        <p className="mt-0.5 text-sm text-muted">{`${formatPrice(item.product.price)} each`}</p>
+                        <p className="mt-0.5 text-sm text-muted">{`${formatPrice(getPrice(item.product))} each${isOnSale(item.product) ? ' (sale)' : ''}`}</p>
                       ) : null}
                     </div>
                     <p className="shrink-0 font-display text-lg font-semibold text-ink">

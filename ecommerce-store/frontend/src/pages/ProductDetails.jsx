@@ -11,6 +11,8 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { usePageStatus } from '../hooks/usePageStatus';
 import { siteConfig } from '../data/siteConfig';
 import { getAvailableStock } from '../utils/inventory';
+import Price from '../components/Price';
+import { discountPercent, getPrice, isOnSale } from '../utils/pricing';
 
 
 const StockLine = ({ available }) => {
@@ -114,7 +116,7 @@ const ProductDetails = () => {
 
   const whatsappText = product
     ? encodeURIComponent(
-        `Hi ACE, I'm interested in: ${product.name} (${formatPrice(product.price)})\n${siteConfig.siteUrl}/products/${product.id}`
+        `Hi ACE, I'm interested in: ${product.name} (${formatPrice(getPrice(product))})\n${siteConfig.siteUrl}/products/${product.id}`
       )
     : '';
 
@@ -209,9 +211,12 @@ const ProductDetails = () => {
                 <h1 className="font-display text-3xl font-medium leading-tight tracking-tight text-ink md:text-4xl">
                   {product.name}
                 </h1>
-                <p className="font-display text-3xl font-semibold tracking-tight text-ink">
-                  {formatPrice(product.price)}
-                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Price product={product} size="lg" />
+                  {isOnSale(product) ? (
+                    <span className="rounded-full bg-saleSoft px-2.5 py-1 text-sm font-semibold text-sale">{`-${discountPercent(product)}%`}</span>
+                  ) : null}
+                </div>
                 <StockLine available={available} />
               </div>
 

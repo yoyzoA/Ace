@@ -32,6 +32,12 @@ export const orderNumber = (order) => `#${String(order?._id || order?.id || '').
 const SECOND_HAND_NAME = /\b(used|2nd[\s-]?hand|second[\s-]?hand|refurb(ished)?|open[\s-]?box)\b/i;
 export const isSecondHand = (product) => product?.condition === 'used' || SECOND_HAND_NAME.test(product?.name || '');
 
+// A sale counts only when the sale price is above 0 and below the normal price (same rule as the website).
+export const onSale = (product) => {
+  const sale = Number(product?.salePrice);
+  return product?.salePrice != null && sale > 0 && sale < Number(product?.price);
+};
+
 export const available = (product) => Math.max(0, Number(product?.stock || 0) - Number(product?.reserved || 0));
 
 export const phoneDigits = (value) => String(value || '').replace(/[^\d]/g, '');

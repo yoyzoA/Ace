@@ -12,6 +12,7 @@ import { siteConfig } from '../data/siteConfig';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { usePageStatus } from '../hooks/usePageStatus';
 import { getAvailableStock } from '../utils/inventory';
+import { getPrice } from '../utils/pricing';
 
 // Each budget gets its own festive color, icon and soft background.
 const LOOKS = {
@@ -59,8 +60,8 @@ const ChristmasGifts = () => {
     let min = 0;
     return christmas.budgets.map((budget) => {
       const items = gifts
-        .filter((product) => product.price >= min && product.price < budget.max)
-        .sort((a, b) => a.price - b.price);
+        .filter((product) => getPrice(product) >= min && getPrice(product) < budget.max)
+        .sort((a, b) => getPrice(a) - getPrice(b));
       min = budget.max;
       return { ...budget, items };
     });

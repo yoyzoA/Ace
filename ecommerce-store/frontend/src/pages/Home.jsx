@@ -8,11 +8,11 @@ import { getProducts } from '../services/api';
 import { siteConfig } from '../data/siteConfig';
 import { getCategoryIcon } from '../data/categoryIcons';
 import { collections } from '../data/collections';
-import { formatPrice } from '../utils/formatters';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { usePageStatus } from '../hooks/usePageStatus';
 import ChristmasBanner from '../components/ChristmasBanner';
 import { isChristmasSeason } from '../data/christmas';
+import Price from '../components/Price';
 
 const serviceIcons = [Banknote, Store, Headset];
 
@@ -77,9 +77,7 @@ const Spotlight = ({ product, status }) => {
           <p className="text-xs font-medium text-accent">Featured</p>
           <p className="truncate font-display text-base font-medium text-ink sm:text-lg">{product.name}</p>
         </div>
-        <p className="shrink-0 font-display text-lg font-semibold text-ink sm:text-xl">
-          {formatPrice(product.price)}
-        </p>
+        <Price product={product} className="shrink-0 justify-end" />
       </div>
     </Link>
   );

@@ -10,6 +10,7 @@ import { siteConfig } from '../data/siteConfig';
 import { getAvailableStock } from '../utils/inventory';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { usePageStatus } from '../hooks/usePageStatus';
+import { getPrice } from '../utils/pricing';
 
 const points = [
   { Icon: BadgeCheck, title: 'Checked in store', text: 'Every item is tested at our Batroun shop before it goes on sale.' },
@@ -49,7 +50,7 @@ const SecondHand = () => {
     () =>
       products
         .filter((product) => isSecondHand(product) && getAvailableStock(product) > 0)
-        .sort((a, b) => a.price - b.price),
+        .sort((a, b) => getPrice(a) - getPrice(b)),
     [products]
   );
 

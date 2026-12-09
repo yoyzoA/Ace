@@ -59,13 +59,20 @@ const getAvailable = (product) => {
   return Math.max(stock - reserved, 0);
 };
 
+// The price a customer pays: the sale price when one is set and lower than the normal price.
+const effectivePrice = (product) => {
+  const price = Number(product.price);
+  const sale = Number(product.salePrice);
+  return product.salePrice !== null && product.salePrice !== undefined && sale > 0 && sale < price ? sale : price;
+};
+
 const buildOrderItems = (cartItems, productMap) =>
   cartItems.map((item) => {
     const product = productMap.get(item.productId);
     return {
       productId: product._id,
       name: product.name,
-      price: product.price,
+      price: effectivePrice(product),
       quantity: item.quantity,
       image: product.images?.[0] || '',
       brand: product.brand,

@@ -41,9 +41,10 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 
 ## Data model (Product)
 
-`name, price (USD), category, subcategory, brand, description, specs[{label,value}], images[], featured, published, condition ('new'|'used'), stock, reserved`
+`name, price (USD), salePrice (USD or null), category, subcategory, brand, description, specs[{label,value}], images[], featured, published, condition ('new'|'used'), stock, reserved`
 
 - `published: false` hides the product from the site but keeps it in the admin app.
+- A sale applies only when `0 < salePrice < price`. The store API sends `salePrice` only then and charges it (`effectivePrice` in `orderController.js`); the website uses `utils/pricing.js` (`getPrice`, `isOnSale`) everywhere a price is shown, totalled, filtered or sorted.
 - Available to sell = `stock - reserved`. An order reserves stock; **Completed** deducts it; **Cancelled** releases it. Order statuses: `Pending`, `Completed`, `Cancelled`.
 - Collections are derived in `frontend/src/data/collections.js`, not stored:
   - **Speakers**: name or subcategory matches speaker or soundbar.

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ImageOff, Plus } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { formatPrice } from '../utils/formatters';
 import { isSecondHand } from '../data/collections';
 import { getAvailableStock } from '../utils/inventory';
+import Price from './Price';
+import { discountPercent, isOnSale } from '../utils/pricing';
 
 
 const ProductCard = ({ product }) => {
@@ -56,13 +57,18 @@ const ProductCard = ({ product }) => {
             </div>
           )}
 
-          {(isOutOfStock || product.featured || secondHand) && (
+          {(isOutOfStock || product.featured || secondHand || isOnSale(product)) && (
             <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
               {isOutOfStock ? (
                 <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-accentWarm shadow-sm">
                   Out of stock
                 </span>
               ) : null}
+              {isOnSale(product) && !isOutOfStock && (
+                <span className="rounded-full bg-sale px-2.5 py-1 text-xs font-semibold text-white">
+                  {`-${discountPercent(product)}%`}
+                </span>
+              )}
               {secondHand && (
                 <span className="rounded-full bg-charcoal px-2.5 py-1 text-xs font-semibold text-white">
                   Second-hand
@@ -96,9 +102,7 @@ const ProductCard = ({ product }) => {
         )}
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-          <p className="font-display text-lg font-semibold tracking-tight text-ink sm:text-xl">
-            {formatPrice(product.price)}
-          </p>
+          <Price product={product} />
           <button
             type="button"
             onClick={handleAddToCart}
