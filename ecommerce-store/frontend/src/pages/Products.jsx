@@ -10,6 +10,7 @@ import { getAvailableStock } from '../utils/inventory';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { usePageStatus } from '../hooks/usePageStatus';
 import { getCollection } from '../data/collections';
+import { getPrice } from '../utils/pricing';
 
 const defaultFilters = {
   search: '',
@@ -95,7 +96,7 @@ const Products = () => {
 
   const priceBounds = useMemo(() => {
     if (!products.length) return { min: 0, max: 2000 };
-    const max = Math.max(...products.map((product) => product.price));
+    const max = Math.max(...products.map((product) => getPrice(product)));
     return { min: 0, max: Math.max(50, Math.ceil(max / 50) * 50) };
   }, [products]);
 
@@ -163,7 +164,7 @@ const Products = () => {
       const matchesCollection = !collection || collection.test(product);
       const matchesPrice =
         !filters.priceRange ||
-        (product.price >= filters.priceRange.min && product.price <= filters.priceRange.max);
+        (getPrice(product) >= filters.priceRange.min && getPrice(product) <= filters.priceRange.max);
 
       return (
         matchesSearch &&
@@ -177,8 +178,8 @@ const Products = () => {
       );
     });
 
-    if (sort === 'price-asc') return [...matches].sort((a, b) => a.price - b.price);
-    if (sort === 'price-desc') return [...matches].sort((a, b) => b.price - a.price);
+    if (sort === 'price-asc') return [...matches].sort((a, b) => getPrice(a) - getPrice(b));
+    if (sort === 'price-desc') return [...matches].sort((a, b) => getPrice(b) - getPrice(a));
     if (sort === 'name') return [...matches].sort((a, b) => a.name.localeCompare(b.name));
     return matches;
   }, [products, filters, sort]);

@@ -34,7 +34,7 @@ import {
   productId,
   updateProduct
 } from '../api/adminApi';
-import { available, formatMoney, isSecondHand, timeAgo } from '../lib/format';
+import { available, formatMoney, isSecondHand, onSale, timeAgo } from '../lib/format';
 import { downloadCsv, today } from '../lib/csv';
 
 const PAGE_SIZE = 50;
@@ -46,6 +46,7 @@ const VIEWS = [
   { id: 'hidden', label: 'Hidden', test: (p) => p.published === false },
   { id: 'featured', label: 'Featured', test: (p) => p.featured },
   { id: 'secondHand', label: 'Second-hand', test: (p) => isSecondHand(p) },
+  { id: 'onSale', label: 'On sale', test: (p) => onSale(p) },
   { id: 'noPhoto', label: 'No photo', test: (p) => !(p.images || []).length },
   { id: 'low', label: 'Low stock', test: (p) => available(p) > 0 && available(p) <= LOW_STOCK },
   { id: 'out', label: 'Out of stock', test: (p) => available(p) <= 0 }
@@ -500,6 +501,9 @@ export default function Products({ intent, clearIntent }) {
           <button type="button" className="btn-secondary py-1.5" disabled={bulkBusy} onClick={() => bulk({ condition: 'new' }, 'Marked as new:')}>
             New
           </button>
+          <button type="button" className="btn-secondary py-1.5" disabled={bulkBusy} onClick={() => bulk({ salePrice: null }, 'Sale ended:')}>
+            End sale
+          </button>
           <div className="flex items-center gap-1">
             <select className="field w-auto py-1.5" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="Move to category">
               <option value="">Move to category…</option>
@@ -594,6 +598,11 @@ export default function Products({ intent, clearIntent }) {
                       </td>
                       <td className="px-3 py-2.5 font-semibold text-ink">
                         <InlineNumber value={Number(p.price || 0)} prefix="$" step="0.01" label="Price" onSave={(price) => quickUpdate(p, { price }, `Price updated to ${formatMoney(price)}.`)} />
+                        {onSale(p) ? (
+                          <span className="mt-0.5 block text-xs font-semibold text-danger" title="Sale price shown on the website">
+                            Sale {formatMoney(p.salePrice)}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-3 py-2.5">
                         <StockCell product={p} onSave={(stock) => quickUpdate(p, { stock }, 'Stock updated.')} />
@@ -649,6 +658,7 @@ export default function Products({ intent, clearIntent }) {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span className="font-semibold text-ink">
                         <InlineNumber value={Number(p.price || 0)} prefix="$" step="0.01" label="Price" onSave={(price) => quickUpdate(p, { price }, 'Price updated.')} />
+                        {onSale(p) ? <span className="ml-1.5 text-xs font-semibold text-danger">Sale {formatMoney(p.salePrice)}</span> : null}
                       </span>
                       <span className="text-xs text-muted">
                         Stock <StockCellInline product={p} onSave={(stock) => quickUpdate(p, { stock }, 'Stock updated.')} />

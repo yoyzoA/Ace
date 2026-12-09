@@ -10,6 +10,7 @@ const blank = {
   category: '',
   subcategory: '',
   price: '',
+  salePrice: '',
   stock: 0,
   description: '',
   featured: false,
@@ -25,6 +26,7 @@ const fromProduct = (p) => ({
   category: p.category || '',
   subcategory: p.subcategory || '',
   price: p.price ?? '',
+  salePrice: p.salePrice ?? '',
   stock: p.stock ?? 0,
   description: p.description || '',
   featured: Boolean(p.featured),
@@ -140,7 +142,11 @@ export default function ProductEditor({
   const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event?.target ? event.target.value : event }));
 
   const priceInvalid = form.price === '' || !Number.isFinite(Number(form.price)) || Number(form.price) < 0;
-  const invalid = !form.name.trim() || !form.brand.trim() || !form.category.trim() || priceInvalid;
+  const hasSale = form.salePrice !== '' && Number(form.salePrice) !== 0;
+  const saleInvalid =
+    hasSale && (!Number.isFinite(Number(form.salePrice)) || Number(form.salePrice) < 0 || !(Number(form.salePrice) < Number(form.price)));
+  const salePercent = hasSale && !saleInvalid && Number(form.price) > 0 ? Math.round((1 - Number(form.salePrice) / Number(form.price)) * 100) : 0;
+  const invalid = !form.name.trim() || !form.brand.trim() || !form.category.trim() || priceInvalid || saleInvalid;
 
   const addImage = () => {
     const url = newImage.trim();
@@ -164,6 +170,7 @@ export default function ProductEditor({
     onSave({
       ...form,
       price: Number(form.price),
+      salePrice: hasSale ? Math.round(Number(form.salePrice) * 100) / 100 : null,
       stock: Math.max(0, Math.floor(Number(form.stock) || 0))
     });
   };
@@ -289,6 +296,42 @@ export default function ProductEditor({
                 <input id="pf-price" type="number" min="0" step="0.01" inputMode="decimal" className="field pl-7 tabular" value={form.price} onChange={set('price')} placeholder="0.00" />
               </div>
               {touched && priceInvalid ? <p className="mt-1 text-xs text-danger">Enter a price of 0 or more.</p> : null}
+            </Field>
+            <Field
+              id="pf-sale"
+              label="Sale price (optional)"
+              hint={
+                saleInvalid
+                  ? undefined
+                  : hasSale
+                  ? `${salePercent}% off. The website shows the normal price crossed out.`
+                  : 'Leave empty for no discount.'
+              }
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted">$</span>
+                <input
+                  id="pf-sale"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  className="field pl-7 pr-16 tabular"
+                  value={form.salePrice ?? ''}
+                  onChange={set('salePrice')}
+                  placeholder="No sale"
+                />
+                {hasSale ? (
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-2 my-auto h-7 rounded-md px-2 text-xs font-semibold text-muted hover:bg-mist hover:text-ink"
+                    onClick={() => setForm((f) => ({ ...f, salePrice: '' }))}
+                  >
+                    End sale
+                  </button>
+                ) : null}
+              </div>
+              {saleInvalid ? <p className="mt-1 text-xs text-danger">Must be lower than the normal price.</p> : null}
             </Field>
             <Field
               id="pf-stock"

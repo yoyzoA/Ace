@@ -37,6 +37,9 @@ export default {
         // Interactive blue: the logo's royal blue (readable on white)
         accent: '#014fda',
         accentHover: '#0143b8',
+        // Sale prices and discount badges
+        sale: '#c8102e',
+        saleSoft: '#fdecee',
         // Warnings (out of stock, errors)
         accentWarm: '#b4461b',
         success: '#1f7a4d'

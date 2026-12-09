@@ -158,6 +158,10 @@ const productPayload = (input) => {
     if (has(key)) out[key] = String(input[key] ?? '').trim();
   });
   if (has('price')) out.price = Number(input.price);
+  if (has('salePrice')) {
+    const sale = Number(input.salePrice);
+    out.salePrice = input.salePrice === null || input.salePrice === '' || !(sale > 0) ? null : sale;
+  }
   if (has('stock')) out.stock = Math.max(0, Math.floor(Number(input.stock) || 0));
   if (has('featured')) out.featured = Boolean(input.featured);
   if (has('published')) out.published = Boolean(input.published);

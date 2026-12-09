@@ -20,6 +20,15 @@ const normalizeNumber = (value) => {
   return Number.isFinite(numberValue) ? numberValue : null;
 };
 
+// Sale price: empty/0 means no sale; otherwise it must be above 0 and below the normal price.
+const SALE_ERROR = 'The sale price must be lower than the normal price (leave it empty for no sale).';
+const normalizeSalePrice = (value, price) => {
+  if (value === undefined || value === null || value === '' || Number(value) === 0) return { value: null };
+  const sale = Number(value);
+  if (!Number.isFinite(sale) || sale < 0 || !(sale < Number(price))) return { error: SALE_ERROR };
+  return { value: Math.round(sale * 100) / 100 };
+};
+
 const normalizeStock = (value) => {
   if (value === undefined || value === null || value === '') {
     return null;
@@ -108,9 +117,13 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ message: 'Stock must be a non-negative number.' });
     }
 
+    const sale = normalizeSalePrice(req.body.salePrice, price);
+    if (sale.error) return res.status(400).json({ message: sale.error });
+
     const product = await Product.create({
       name,
       price,
+      salePrice: sale.value,
       category,
       subcategory,
       brand,
@@ -130,7 +143,7 @@ router.post('/', async (req, res) => {
 });
 
 const MAX_BULK = 2000;
-const BULK_FIELDS = ['published', 'featured', 'category', 'subcategory', 'brand', 'condition'];
+const BULK_FIELDS = ['published', 'featured', 'category', 'subcategory', 'brand', 'condition', 'salePrice'];
 
 // Apply one change to many products at once, or delete them.
 // Body: { ids: [...], action: 'update' | 'delete', set: { published?, featured?, category?, subcategory?, brand? } }
@@ -166,6 +179,8 @@ router.post('/bulk', async (req, res) => {
         set[field] = normalizeBoolean(input[field]);
       } else if (field === 'condition') {
         set[field] = input[field] === 'used' ? 'used' : 'new';
+      } else if (field === 'salePrice') {
+        set[field] = null; // in bulk you can only end sales; sale prices are set one product at a time
       } else {
         set[field] = normalizeString(input[field]);
       }
@@ -219,6 +234,17 @@ router.put('/:id', async (req, res) => {
         return res.status(400).json({ message: 'Price must be a number.' });
       }
       product.price = nextPrice;
+    }
+
+    if (hasOwn(req.body, 'salePrice') || hasOwn(req.body, 'price')) {
+      const sale = normalizeSalePrice(hasOwn(req.body, 'salePrice') ? req.body.salePrice : product.salePrice, product.price);
+      if (sale.error) {
+        // a new normal price at or below the sale price simply ends the sale
+        if (!hasOwn(req.body, 'salePrice')) product.salePrice = null;
+        else return res.status(400).json({ message: sale.error });
+      } else {
+        product.salePrice = sale.value;
+      }
     }
 
     if (hasOwn(req.body, 'featured')) {

@@ -7,6 +7,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPrice } from '../utils/formatters';
 import { getAvailableStock } from '../utils/inventory';
 import Breadcrumbs from '../components/Breadcrumbs';
+import { getPrice } from '../utils/pricing';
 
 const Checkout = () => {
   usePageMeta({
@@ -73,7 +74,7 @@ const Checkout = () => {
       items.map((item) => {
         const product = productMap.get(item.productId);
         const available = product ? getAvailableStock(product) : 0;
-        const lineTotal = product ? product.price * item.quantity : 0;
+        const lineTotal = product ? getPrice(product) * item.quantity : 0;
         return {
           ...item,
           product,

@@ -15,6 +15,9 @@ const toPublic = (doc) => {
   delete product.stock;
   delete product.reserved;
   product.inStock = stock - reserved > 0;
+  // only send a sale price that actually applies
+  const sale = Number(product.salePrice);
+  product.salePrice = product.salePrice !== null && product.salePrice !== undefined && sale > 0 && sale < Number(product.price) ? sale : null;
   return product;
 };
 

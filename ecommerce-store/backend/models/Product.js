@@ -12,6 +12,8 @@ const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     price: { type: Number, required: true },
+    // Discounted price. Only shown and charged when it's above 0 and below price; null = no sale.
+    salePrice: { type: Number, min: 0, default: null },
     category: { type: String, required: true, trim: true },
     subcategory: { type: String, default: '', trim: true },
     brand: { type: String, required: true, trim: true },
