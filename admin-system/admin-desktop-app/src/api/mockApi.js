@@ -115,3 +115,24 @@ export const getSummary = async () => {
     }
   };
 };
+
+export const categoryUsage = async () => {
+  const rows = new Map();
+  products.forEach((p) => {
+    const row = rows.get(p.category) || { name: p.category, products: 0, shown: 0, listed: true };
+    row.products += 1;
+    if (p.published !== false) row.shown += 1;
+    rows.set(p.category, row);
+  });
+  return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+};
+
+export const mergeCategory = async (from, to) => {
+  let moved = 0;
+  products = products.map((p) => {
+    if (p.category !== from) return p;
+    moved += 1;
+    return { ...p, category: to };
+  });
+  return { moved, from, to };
+};
