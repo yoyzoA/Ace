@@ -103,7 +103,7 @@ const Navbar = () => {
       </div>
 
       <div className="border-b border-line">
-        <div className="container flex h-16 items-center gap-4 lg:h-[4.5rem] lg:gap-6 xl:gap-8">
+        <div className="container flex h-16 items-center gap-4 lg:h-20 lg:gap-6 xl:gap-8">
           <button
             type="button"
             className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink hover:bg-mist lg:hidden"
@@ -114,8 +114,8 @@ const Navbar = () => {
             <Menu className="h-5 w-5" />
           </button>
 
-          <Link to="/" className="flex shrink-0 items-center" aria-label={`${siteConfig.name} home`}>
-            <Logo className="h-9 lg:h-11" festiveClassName="h-[3.25rem] lg:h-16" />
+          <Link to="/" className="-mr-1 flex shrink-0 items-center lg:-mr-3 xl:-mr-5" aria-label={`${siteConfig.name} home`}>
+            <Logo className="h-10 lg:h-12" festiveClassName="h-14 lg:h-[4.75rem]" />
           </Link>
 
           <nav className="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Main">
