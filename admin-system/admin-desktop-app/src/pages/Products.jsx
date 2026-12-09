@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import CategoryCleanup from '../components/CategoryCleanup';
 import {
   ArrowDownUp,
   ChevronLeft,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   Search,
   Star,
+  Tags,
   Trash2,
   X
 } from 'lucide-react';
@@ -165,6 +167,7 @@ export default function Products({ intent, clearIntent }) {
   const [view, setView] = useState('all');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [brand, setBrand] = useState('');
   const [sort, setSort] = useState('updated');
   const [page, setPage] = useState(1);
@@ -388,6 +391,10 @@ export default function Products({ intent, clearIntent }) {
           <button type="button" className="btn-secondary" onClick={loadProducts} disabled={products.loading}>
             <RefreshCw className={`h-4 w-4 ${products.loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => setTidyOpen(true)}>
+            <Tags className="h-4 w-4" />
+            <span className="hidden sm:inline">Categories</span>
           </button>
           <button type="button" className="btn-secondary" onClick={exportCsv} disabled={!filtered.length}>
             <Download className="h-4 w-4" />
@@ -679,6 +686,18 @@ export default function Products({ intent, clearIntent }) {
         </>
       ) : null}
 
+      <CategoryCleanup
+        open={tidyOpen}
+        onClose={() => setTidyOpen(false)}
+        onChanged={loadProducts}
+        onShowProducts={(name) => {
+          setTidyOpen(false);
+          setView('all');
+          setQuery('');
+          setBrand('');
+          setCategory(name);
+        }}
+      />
       <ProductEditor
         open={editor.open}
         product={editor.product}

@@ -218,6 +218,24 @@ export const createCategory = async (name) => {
   return response.data;
 };
 
+export const getCategoryUsage = async () => {
+  if (MOCK_MODE) return (await useMock()).categoryUsage();
+  const response = await client.get('/admin/categories/usage');
+  return response.data;
+};
+
+export const mergeCategory = async (from, to) => {
+  if (MOCK_MODE) return (await useMock()).mergeCategory(from, to);
+  const response = await client.post('/admin/categories/merge', { from, to });
+  return response.data;
+};
+
+export const removeCategory = async (name) => {
+  if (MOCK_MODE) return { removed: name };
+  const response = await client.delete(`/admin/categories/${encodeURIComponent(name)}`);
+  return response.data;
+};
+
 export const getBrands = async () => {
   if (MOCK_MODE) return [];
   const response = await client.get('/admin/brands');
