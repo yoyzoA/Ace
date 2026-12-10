@@ -103,7 +103,7 @@ const Navbar = () => {
       </div>
 
       <div className="border-b border-line">
-        <div className="container flex h-16 items-center gap-4 lg:h-20 lg:gap-6 xl:gap-8">
+        <div className="container flex h-16 items-center gap-4 lg:h-20 lg:gap-4 xl:gap-8">
           <button
             type="button"
             className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink hover:bg-mist lg:hidden"
@@ -118,7 +118,7 @@ const Navbar = () => {
             <Logo className="h-10 lg:h-12" festiveClassName="h-14 lg:h-[4.75rem]" />
           </Link>
 
-          <nav className="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Main">
+          <nav className="hidden items-center gap-4 lg:flex xl:gap-7" aria-label="Main">
             {navItems.map((item) => (
               <NavLink key={item.path} to={item.path} end={item.path === '/'} className={getLinkClass}>
                 <NavLabel item={item} />
@@ -134,7 +134,7 @@ const Navbar = () => {
             aria-label={totalItems ? `Cart, ${totalItems} items` : 'Cart'}
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Cart</span>
+            <span className="hidden sm:inline lg:hidden xl:inline">Cart</span>
             <span
               className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-xs font-bold ${
                 totalItems ? 'bg-brand text-white' : 'bg-white/15 text-white/80'

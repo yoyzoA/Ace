@@ -15,6 +15,7 @@ const STATIC_ROUTES = [
   { loc: '/products', priority: '0.9' },
   { loc: '/christmas', priority: '0.8' },
   { loc: '/second-hand', priority: '0.7' },
+  { loc: '/promotions', priority: '0.8' },
   { loc: '/about', priority: '0.6' },
   { loc: '/faq', priority: '0.5' },
   { loc: '/contact', priority: '0.7' },
