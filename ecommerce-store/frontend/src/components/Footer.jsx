@@ -56,6 +56,11 @@ const Footer = () => (
             </Link>
           </li>
           <li>
+            <Link to="/promotions" className="text-muted hover:text-accent">
+              Promotions &amp; discounts
+            </Link>
+          </li>
+          <li>
             <Link to="/second-hand" className="text-muted hover:text-accent">
               Second-hand
             </Link>

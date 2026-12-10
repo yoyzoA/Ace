@@ -41,6 +41,7 @@ export const siteConfig = {
   navItems: [
     { label: 'Home', path: '/' },
     { label: 'Products', path: '/products' },
+    { label: 'Promotions', path: '/promotions' },
     { label: 'Second-hand', path: '/second-hand' },
     { label: 'About', path: '/about' },
     { label: 'Contact', path: '/contact' }
