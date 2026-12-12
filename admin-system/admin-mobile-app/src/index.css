@@ -1,0 +1,118 @@
+@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/instrument-sans';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Same palette as the desktop ACE Admin app. Dark follows the phone's setting. */
+:root {
+  --canvas: 244 246 248;
+  --panel: 255 255 255;
+  --sunken: 238 241 244;
+  --ink: 24 28 33;
+  --muted: 100 110 122;
+  --line: 223 228 233;
+  --brand: 61 127 245;
+  --accent: 1 79 218;
+  --accent-soft: 232 239 253;
+  --sidebar: 30 27 28;
+  --warn: 180 105 12;
+  --warn-soft: 253 243 225;
+  --danger: 196 58 52;
+  --danger-soft: 252 233 231;
+  --success: 22 128 84;
+  --success-soft: 226 245 236;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: 17 20 24;
+    --panel: 26 30 35;
+    --sunken: 33 38 44;
+    --ink: 233 237 241;
+    --muted: 148 158 170;
+    --line: 46 53 61;
+    --brand: 92 150 248;
+    --accent: 110 160 250;
+    --accent-soft: 22 38 74;
+    --sidebar: 12 14 17;
+    --warn: 236 170 74;
+    --warn-soft: 58 42 18;
+    --danger: 239 110 102;
+    --danger-soft: 66 28 27;
+    --success: 72 196 140;
+    --success-soft: 20 54 40;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+  font-size: 15px;
+  color: rgb(var(--ink));
+  background: rgb(var(--canvas));
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: contain;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-[15px] font-semibold transition-colors disabled:opacity-50 active:scale-[0.98];
+  }
+  .btn-primary {
+    @apply btn bg-accent text-white;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-panel text-ink;
+  }
+  .btn-danger {
+    @apply btn border border-danger/40 bg-panel text-danger;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-panel px-3.5 py-3 text-[16px] text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-panel shadow-card;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep content clear of the phone's status bar and gesture bar. */
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

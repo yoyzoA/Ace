@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { notifyNewOrder } = require('../services/push');
 
 const DELIVERY_FEE = 5;
 // Limits that stop fake or abusive orders without getting in a real customer's way.
@@ -337,6 +338,9 @@ const createOrder = async (req, res) => {
       }
       order = await createOrderWithoutTransaction(payload);
     }
+
+    // Phone alert for the shop. Sent in the background so the customer isn't kept waiting.
+    notifyNewOrder(order);
 
     return res.status(201).json({ orderId: order.id, paymentMethod: order.paymentMethod });
   } catch (error) {
