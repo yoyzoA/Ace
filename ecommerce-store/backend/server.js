@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const productRoutes = require('./routes/productRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const visitRoutes = require('./routes/visitRoutes');
+const mobileRoutes = require('./mobile/routes');
 const { createRateLimiter } = require('./middleware/rateLimit');
 
 dotenv.config();
@@ -63,6 +64,23 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/products', publicReadCors, productRoutes);
 app.use('/api/visit', visitLimiter, visitRoutes);
+
+// The ACE Admin phone app. Its screens run inside the app at https://localhost, so only that
+// origin (plus any in MOBILE_CORS_ORIGINS, for testing on a computer) may call these routes.
+const mobileOrigins = [
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+  ...(process.env.MOBILE_CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean)
+];
+const mobileCors = cors({
+  origin: mobileOrigins,
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'Accept'],
+  maxAge: 600,
+  optionsSuccessStatus: 200
+});
+app.use('/api/mobile', mobileCors, mobileRoutes);
 app.use('/api/orders', restrictedCors, (req, res, next) => (req.method === 'POST' ? orderLimiter(req, res, next) : next()), orderRoutes);
 
 // Malformed or oversized JSON: answer plainly instead of with a stack trace.

@@ -1,6 +1,6 @@
 // Sends phone alerts through Firebase Cloud Messaging (FCM), with no extra packages.
-// Needs the Elastic Beanstalk environment property FIREBASE_SERVICE_ACCOUNT: the Firebase
-// service account key file, pasted as one line of JSON (or base64 of it). Without it, alerts are off.
+// Needs a Firebase service account key in the Elastic Beanstalk environment properties
+// (see loadServiceAccount below). Without it, alerts are off and orders work as before.
 const crypto = require('crypto');
 const Device = require('../models/Device');
 
@@ -10,12 +10,25 @@ const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 let cachedAccount;
 let cachedToken = { value: null, expiresAt: 0 };
 
-const loadServiceAccount = (raw = process.env.FIREBASE_SERVICE_ACCOUNT) => {
-  if (!raw) return null;
-  const text = raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-  const account = JSON.parse(text);
+// The key can be given whole (FIREBASE_SERVICE_ACCOUNT: the JSON file, or base64 of it), or as three
+// separate properties, which is easier in Elastic Beanstalk because its settings have a size limit:
+// FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY (copied from the key file).
+const loadServiceAccount = (raw = process.env.FIREBASE_SERVICE_ACCOUNT, env = process.env) => {
+  let account;
+  if (raw) {
+    const text = raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
+    account = JSON.parse(text);
+  } else if (env.FIREBASE_PRIVATE_KEY) {
+    account = {
+      project_id: env.FIREBASE_PROJECT_ID,
+      client_email: env.FIREBASE_CLIENT_EMAIL,
+      private_key: env.FIREBASE_PRIVATE_KEY
+    };
+  } else {
+    return null;
+  }
   if (!account.client_email || !account.private_key || !account.project_id) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT is missing client_email, private_key or project_id.');
+    throw new Error('The Firebase key is missing its project id, client email or private key.');
   }
   // Pasting into a settings box sometimes turns the key's line breaks into the two characters \n.
   account.private_key = account.private_key.replace(/\\n/g, '\n');

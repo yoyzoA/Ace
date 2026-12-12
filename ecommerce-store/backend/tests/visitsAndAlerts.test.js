@@ -94,6 +94,13 @@ test('the Firebase key is read from JSON or base64, and alerts stay off without 
   const fromBase64 = push.loadServiceAccount(Buffer.from(JSON.stringify(account)).toString('base64'));
   assert.equal(fromBase64.client_email, account.client_email);
   assert.throws(() => push.loadServiceAccount('{"project_id":"x"}'), /missing/);
+  const fromThree = push.loadServiceAccount(undefined, {
+    FIREBASE_PROJECT_ID: 'ace-admin',
+    FIREBASE_CLIENT_EMAIL: account.client_email,
+    FIREBASE_PRIVATE_KEY: pem.replace(/\n/g, '\\n')
+  });
+  assert.equal(fromThree.private_key, pem);
+  assert.equal(push.loadServiceAccount(undefined, {}), null);
 
   delete process.env.FIREBASE_SERVICE_ACCOUNT;
   push._reset();
