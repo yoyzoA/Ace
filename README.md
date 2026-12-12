@@ -60,7 +60,8 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
                      │                                                 uploads/products/*)
                      ▼
    API calls ──► d3gq8urup3ba6k.cloudfront.net ──► Elastic Beanstalk "Ace-Website-env" (Frankfurt)
-                                                    Store API: products, orders
+                                                    Store API: products, orders,  ◄── ACE Admin for Android
+                                                    visit counter, /api/mobile        (phone, own password)
                                                           │
                                                           ▼
                                                    MongoDB Atlas  ◄──── ACE Admin (on the shop PC)
@@ -69,9 +70,10 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
 ```
 
 - **Website** (`ecommerce-store/frontend`): React, Vite and Tailwind. Built to static files and served from S3 through CloudFront.
-- **Store API** (`ecommerce-store/backend`): Express and Mongoose on Elastic Beanstalk, eu-central-1. Its only public routes are listing products, getting one product, and placing an order.
+- **Store API** (`ecommerce-store/backend`): Express and Mongoose on Elastic Beanstalk, eu-central-1. Its public routes list products, get one product, place an order and count website visits. It also serves the phone app's routes under `/api/mobile` (orders and sales only, behind their own password) and sends a phone alert for each new order.
 - **Admin app** (`admin-system/admin-desktop-app`): Electron and React, Windows. It starts its own **admin server** (`admin-system/admin-backend`) on the same PC. That server talks to MongoDB directly and uploads photos to S3. It never runs on the internet.
-- **Database**: MongoDB Atlas, with `products`, `orders`, `categories` and `brands`.
+- **Phone app** (`admin-system/admin-mobile-app`): ACE Admin for Android. Shows orders, sales and website visitors, lets you mark orders delivered or cancelled, and buzzes for each new order. Products are still edited only in the Windows app. Setup guide: `admin-system/admin-mobile-app/README.md`.
+- **Database**: MongoDB Atlas, with `products`, `orders`, `categories` and `brands`, plus `sitevisits` (daily visit counts) and `devices` (phones that get order alerts).
 
 ---
 
@@ -81,6 +83,7 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
 .github/workflows/
   deploy.yml              website + store API → AWS, on push to main (ecommerce-store/**)
   admin-release.yml       admin app installer → GitHub Releases, on push to main (admin-system/**)
+  android-release.yml     phone app APK → GitHub Releases, on push to main (admin-system/admin-mobile-app/**)
 ecommerce-store/
   frontend/
     public/               logo, favicon, product photos (products/<id>.webp), robots.txt, llms.txt
@@ -96,12 +99,15 @@ ecommerce-store/
       services/api.js     calls to the store API (or mock data)
   backend/
     models/               Product, Order
-    controllers/ routes/  products (read-only), orders (create)
+    controllers/ routes/  products (read-only), orders (create), visit counter
+    mobile/               phone app routes: sign-in, orders, sales & visitor stats
+    services/push.js      new-order phone alerts (Firebase Cloud Messaging)
     scripts/              catalog export/apply and photo tools (see section 12)
   deployment/aws.md       first-time AWS setup notes
 admin-system/
   admin-backend/          admin server: products, orders, analytics, categories, brands, photo uploads
   admin-desktop-app/      Electron app (electron/ = main process, src/ = screens)
+  admin-mobile-app/       Android app (Capacitor + React; android/ = native project)
 ```
 
 ---
@@ -285,12 +291,17 @@ Everything deploys from GitHub when a pull request is merged into `main`.
 |---|---|---|---|
 | `ecommerce-store/**` | **Deploy to AWS** (`deploy.yml`) | Website built → S3 → CloudFront cleared → pages prerendered. Store API zipped → new Elastic Beanstalk version | ~10 min |
 | `admin-system/**` | **Release admin app** (`admin-release.yml`) | Windows installer built and published as release `v1.0.<run>`. Installed apps update themselves | ~10 min |
+| `admin-system/admin-mobile-app/**` | **Release Android admin app** (`android-release.yml`) | APK built and published as release `android-v1.0.<run>` (never marked Latest). Install it on the phone by hand | ~8 min |
 
 Watch progress in the repo's **Actions** tab. GitHub signs in to AWS with a role (`vars.AWS_DEPLOY_ROLE_ARN`);
 no AWS keys are stored in GitHub. The deploy never deletes `uploads/` in the bucket, where admin photo uploads live.
 
 Repository variables (Settings → Secrets and variables → Actions → Variables): `AWS_DEPLOY_ROLE_ARN`,
 `VITE_API_BASE_URL`, `VITE_USE_MOCK_DATA` (`false`), optional `VITE_GA_MEASUREMENT_ID`.
+
+Repository secrets for the phone app (all optional): `GOOGLE_SERVICES_JSON` turns on order alerts, and
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` sign the APK so
+updates install over the old app. See `admin-system/admin-mobile-app/README.md`.
 
 First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 
@@ -309,6 +320,12 @@ First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 | `TRUST_PROXY` | Number of proxies in front of the API (default `2`: CloudFront + load balancer), so rate limits see the real visitor |
 | `ORDER_LIMIT_PER_HOUR` | Max orders per hour from one connection (default `20`) |
 | `DNS_SERVERS` | Optional, e.g. `1.1.1.1,8.8.8.8` if the database address can't be looked up |
+| `VISIT_LIMIT_PER_HOUR` | Max visit-counter calls per hour from one connection (default `300`) |
+| `MOBILE_ADMIN_PASSWORD` | Phone app password, 12+ characters. Without it the phone app can't sign in. Changing it signs out every phone |
+| `MOBILE_SESSION_SECRET` | 32+ random characters. Signs phone sessions |
+| `MOBILE_SESSION_DAYS` | Optional; how long a phone stays signed in, default `30` |
+| `MOBILE_CORS_ORIGINS` | Optional; extra origins for the phone routes (only for local testing) |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Optional; from the Firebase service-account key. Turn on new-order phone alerts |
 | `PORT` | Set by Elastic Beanstalk |
 
 **Admin app**: entered in the app's **Connection settings** and saved only on that PC, at `%APPDATA%\ACE Admin\admin-settings.env`:
@@ -342,6 +359,9 @@ and only this inline policy, then create an access key and enter it in Connectio
 In place:
 - The store API is read-only for products. Customers can only place orders, which are validated, size-limited and rate-limited. Prices and stock are always checked on the server.
 - The admin server listens on **127.0.0.1 only**, so nothing on the internet can reach it. Sign-in pauses for 15 minutes after 5 wrong attempts.
+- The phone app's routes (`/api/mobile`) need their own password. They can read orders and sales and mark orders delivered or cancelled, nothing else. Sign-in pauses for 15 minutes after 5 wrong attempts from one connection, and all sign-ins pause after 30 wrong attempts in an hour. Answers are never cached.
+- Order alerts show the total, items and the customer's first name, never their phone number or address.
+- The visit counter stores only daily totals per page, source and device type. No cookies, no IP addresses.
 - The upload key can only add files under `uploads/`.
 - The Elastic Beanstalk security group only accepts traffic from CloudFront (AWS prefix list `com.amazonaws.global.cloudfront.origin-facing`). If Elastic Beanstalk settings are changed, re-check this rule.
 - The installer contains no secrets.

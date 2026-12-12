@@ -9,9 +9,10 @@ The online store **acecomputerslb.com** for ACE Computers SARL, a computers and 
 Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Windows desktop app staff use to manage products and orders.
 
 - `ecommerce-store/frontend`: React 18, Vite and Tailwind storefront. Static on S3 bucket `acecomputerslb.com` behind CloudFront `E3A66148P05R1M`.
-- `ecommerce-store/backend`: Express and Mongoose store API on Elastic Beanstalk `Ace-Website-env` (**eu-central-1, Frankfurt**), behind CloudFront `d3gq8urup3ba6k.cloudfront.net`. Public routes: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`.
+- `ecommerce-store/backend`: Express and Mongoose store API on Elastic Beanstalk `Ace-Website-env` (**eu-central-1, Frankfurt**), behind CloudFront `d3gq8urup3ba6k.cloudfront.net`. Public routes: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`, `POST /api/visit` (cookie-less visit counter). Phone-admin routes under `/api/mobile` (see below).
 - `admin-system/admin-desktop-app`: Electron 29 + React. It spawns `admin-system/admin-backend`, an Express server on 127.0.0.1:4000 that talks to MongoDB Atlas and S3 directly.
-- Database: MongoDB Atlas (`products`, `orders`, `categories`, `brands`).
+- `admin-system/admin-mobile-app`: ACE Admin for Android (Capacitor 7 + React). Talks to the store API's `/api/mobile` routes, not to the desktop admin server. APK built by `.github/workflows/android-release.yml`.
+- Database: MongoDB Atlas (`products`, `orders`, `categories`, `brands`, plus `sitevisits` and `devices`).
 
 ## Who you're working with
 
@@ -33,7 +34,9 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 ## Hard rules
 
 - **The repo is public. Never commit secrets:** no `.env` files, connection strings, passwords, AWS keys or JWT secrets. Elastic Beanstalk settings live in its environment properties. Admin settings live in `%APPDATA%\ACE Admin\admin-settings.env` on the shop PC. The installer must contain no secrets (`extraResources` excludes `.env*`).
-- The admin server must stay bound to **127.0.0.1**. Don't expose admin routes through the public API.
+- The admin server must stay bound to **127.0.0.1**. Don't expose admin routes through the public API. The one exception the owner approved: the phone app's `/api/mobile` routes on the store API, behind their own password (`MOBILE_ADMIN_PASSWORD`, `MOBILE_SESSION_SECRET`). They cover orders (list, view, mark delivered/cancelled) and stats only. Never add product, photo or price editing there.
+- Order status logic exists twice: `admin-system/admin-backend/routes/orders.js` and `ecommerce-store/backend/mobile/orderStatus.js`. Change both together.
+- New-order alerts (`services/push.js`) must never include the customer's phone number or address, and must never delay or fail an order.
 - The photo upload IAM key may only have `s3:PutObject` on `acecomputerslb.com/uploads/*`. The deploy's `aws s3 sync --delete` must keep `--exclude "uploads/*"`.
 - **Don't invent store facts** such as phone, prices, hours, Whish account number or reviews. The single source is `ecommerce-store/frontend/src/data/siteConfig.js`. There is deliberately no Whish number on the site: Whish customers get details on WhatsApp.
 - Payment methods are only `COD` (cash) and `WHISH`. Validate on the server, and never trust prices or stock sent from the client.

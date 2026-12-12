@@ -9,6 +9,8 @@ on:
       - 'admin-system/**'
       - '.github/workflows/admin-release.yml'
       - '!**/*.md'
+      # The phone app has its own workflow (android-release.yml).
+      - '!admin-system/admin-mobile-app/**'
   workflow_dispatch:
 
 permissions:
