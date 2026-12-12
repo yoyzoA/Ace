@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Firebase settings for the Android app. Added by the GitHub build from a secret.
+android/app/google-services.json
+# Signing key for the Android app. Never commit it.
+*.jks
+*.keystore
