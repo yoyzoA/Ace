@@ -70,8 +70,15 @@ const lockedFor = (address, now = Date.now()) => {
   return entry.count >= MAX_FAILURES_PER_ADDRESS ? entry.first + ADDRESS_LOCK_MS - now : 0;
 };
 
+const MAX_TRACKED_ADDRESSES = 5000;
+
 const recordFailure = (address, now = Date.now()) => {
   totalFailures.push(now);
+  // Forget old entries so guesses from very many addresses can't fill the server's memory.
+  if (failures.size >= MAX_TRACKED_ADDRESSES) {
+    for (const [key, entry] of failures) if (now - entry.first > ADDRESS_LOCK_MS) failures.delete(key);
+    if (failures.size >= MAX_TRACKED_ADDRESSES) failures.delete(failures.keys().next().value);
+  }
   const entry = failures.get(address);
   if (!entry || now - entry.first > ADDRESS_LOCK_MS) failures.set(address, { count: 1, first: now });
   else entry.count += 1;
@@ -107,7 +114,9 @@ const requireMobileAuth = (req, res, next) => {
     // If the app sent a sign-in but none arrived, something in between (CloudFront) dropped it.
     return res.status(401).json({ message: 'Please sign in again.' });
   }
-  if (!readSession(token)) return res.status(401).json({ message: 'Your sign-in has ended. Please sign in again.' });
+  const session = readSession(token);
+  if (!session) return res.status(401).json({ message: 'Your sign-in has ended. Please sign in again.' });
+  req.mobileSession = session;
   return next();
 };
 
@@ -117,6 +126,7 @@ module.exports = {
   createSession,
   readSession,
   setupProblem,
+  passwordVersion,
   _resetLimits: () => {
     failures.clear();
     totalFailures = [];

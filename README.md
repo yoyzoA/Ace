@@ -360,7 +360,7 @@ In place:
 - The store API is read-only for products. Customers can only place orders, which are validated, size-limited and rate-limited. Prices and stock are always checked on the server.
 - The admin server listens on **127.0.0.1 only**, so nothing on the internet can reach it. Sign-in pauses for 15 minutes after 5 wrong attempts.
 - The phone app's routes (`/api/mobile`) need their own password. They can read orders and sales and mark orders delivered or cancelled, nothing else. Sign-in pauses for 15 minutes after 5 wrong attempts from one connection, and all sign-ins pause after 30 wrong attempts in an hour. Answers are never cached.
-- Order alerts show the total, items and the customer's first name, never their phone number or address.
+- Order alerts show the total and items, never the customer's name, phone number or address. Only phones with a current sign-in get them, so changing `MOBILE_ADMIN_PASSWORD` signs out a lost phone and stops its alerts.
 - The visit counter stores only daily totals per page, source and device type. No cookies, no IP addresses.
 - The upload key can only add files under `uploads/`.
 - The Elastic Beanstalk security group only accepts traffic from CloudFront (AWS prefix list `com.amazonaws.global.cloudfront.origin-facing`). If Elastic Beanstalk settings are changed, re-check this rule.

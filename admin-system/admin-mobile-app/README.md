@@ -9,8 +9,8 @@ Products, photos and prices are still edited in ACE Admin on the shop computer.
 - The app talks to the **store server** (the same Elastic Beanstalk server the website uses), under
   `/api/mobile/...`, with its own password. The desktop admin server is unchanged and stays on the shop PC.
 - New-order alerts are sent by the store server through **Firebase Cloud Messaging** (free) the moment
-  a customer places an order. The alert shows the total, the first item and the customer's first name,
-  never their phone number or address.
+  a customer places an order. The alert shows the total, the items and the payment method, never the
+  customer's name, phone number or address. Only phones with a current sign-in get alerts.
 - Website visitors are counted by the store server itself (`/api/visit`): pages viewed per day, where
   visits came from (Google, Instagram, …) and the kind of device. No cookies, and nothing that
   identifies a visitor.
@@ -111,6 +111,22 @@ removing and reinstalling the app once.
 3. Open **ACE Admin**, sign in with `MOBILE_ADMIN_PASSWORD`, then Settings → **Turn on alerts** → Allow.
 
 Updates: install the newest release the same way. Without step 4, remove the old app first.
+
+## Keeping it safe
+
+- **Use a strong phone app password**: 16 or more characters, not used anywhere else (a few random
+  words work well). Anyone with it can see customers' names, phone numbers and addresses.
+- **Lock the phone** with a PIN or fingerprint. The app stays signed in for 30 days and has no PIN of
+  its own. To make the sign-in shorter, add `MOBILE_SESSION_DAYS` (for example `7`) in Elastic Beanstalk.
+- **Lost phone or someone left the job**: change `MOBILE_ADMIN_PASSWORD` in Elastic Beanstalk. That
+  signs out every phone and stops their order alerts. Then sign in again on the phones you keep.
+- **Order alerts on the lock screen**: they show the total and the items. To hide them until the phone
+  is unlocked: phone Settings → Notifications → Notifications on lock screen → hide sensitive content
+  (the words differ a little between phone makers).
+- After 5 wrong passwords from one connection, sign-in pauses there for 15 minutes. After 30 wrong
+  passwords in an hour from anywhere, new sign-ins pause for everyone for up to an hour. Phones that are
+  already signed in keep working.
+- Don't install APK files for ACE Admin from anywhere but this repo's GitHub Releases page.
 
 ## Development
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { BarChart3, RefreshCw, Settings as SettingsIcon, ShoppingBag } from 'lucide-react';
 import { api, loadSession, onSignedOut } from './lib/api';
-import { forgetPushToken, listenForAlerts, savedPushToken } from './lib/push';
+import { forgetPushToken, listenForAlerts, renewAlerts, savedPushToken } from './lib/push';
 import Login from './screens/Login';
 import Orders from './screens/Orders';
 import OrderDetail from './screens/OrderDetail';
@@ -66,6 +66,10 @@ export default function App() {
       handle.then((h) => h.remove());
     };
   }, [refresh, showToast]);
+
+  useEffect(() => {
+    if (signedIn) renewAlerts();
+  }, [signedIn]);
 
   const signOut = async () => {
     await api.signOut(await savedPushToken());

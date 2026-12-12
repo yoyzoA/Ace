@@ -60,7 +60,8 @@ export const turnOnAlerts = async () => {
     name: 'New orders',
     description: 'An alert for each new order on the website',
     importance: 5,
-    visibility: 1,
+    // Private: when the phone is set to hide sensitive alerts, the lock screen shows only "ACE Admin".
+    visibility: 0,
     vibration: true
   });
 
@@ -68,6 +69,21 @@ export const turnOnAlerts = async () => {
   await api.registerDevice(token, 'Android phone');
   await Preferences.set({ key: TOKEN_KEY, value: token });
   return { status: 'on' };
+};
+
+// After signing in again, tells the store server this phone still wants alerts. The server
+// only sends alerts to phones with a current sign-in, so this keeps them coming.
+export const renewAlerts = async () => {
+  try {
+    if (!alertsAvailable() || !(await savedPushToken())) return;
+    const permission = await PushNotifications.checkPermissions();
+    if (permission.receive !== 'granted') return;
+    const token = await waitForToken();
+    await api.registerDevice(token, 'Android phone');
+    await Preferences.set({ key: TOKEN_KEY, value: token });
+  } catch {
+    // Settings shows how to turn alerts back on if this didn't work.
+  }
 };
 
 export const forgetPushToken = () => Preferences.remove({ key: TOKEN_KEY });

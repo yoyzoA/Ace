@@ -55,7 +55,9 @@ Product.updateOne = async (filter, update) => {
 };
 mongoose.startSession = async () => ({ withTransaction: async (fn) => fn(), endSession: () => {} });
 Device.countDocuments = async () => devices.length;
-Device.updateOne = async (filter) => {
+let lastDeviceUpdate = null;
+Device.updateOne = async (filter, update) => {
+  lastDeviceUpdate = update;
   if (!devices.includes(filter.token)) devices.push(filter.token);
 };
 Device.deleteOne = async (filter) => {
@@ -205,6 +207,9 @@ test('a phone can sign up for alerts and drop out again', async () => {
   const alertToken = 'f'.repeat(40);
   assert.equal((await call('/devices', { method: 'POST', body: { token: alertToken }, token })).status, 200);
   assert.equal((await call('/me', { token })).body.devices, 1);
+  // The phone is tied to this sign-in, so a new password or an ended sign-in stops its alerts.
+  assert.equal(lastDeviceUpdate.$set.sessionVersion, auth.passwordVersion());
+  assert.ok(lastDeviceUpdate.$set.sessionExpiresAt.getTime() > Date.now());
   await call('/devices', { method: 'DELETE', body: { token: alertToken }, token });
   assert.equal((await call('/me', { token })).body.devices, 0);
   assert.equal((await call('/devices', { method: 'POST', body: { token: 'short' }, token })).status, 400);

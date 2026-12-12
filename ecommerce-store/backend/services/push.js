@@ -3,6 +3,7 @@
 // (see loadServiceAccount below). Without it, alerts are off and orders work as before.
 const crypto = require('crypto');
 const Device = require('../models/Device');
+const { passwordVersion, setupProblem } = require('../mobile/auth');
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -92,7 +93,8 @@ const sendToDevice = async (account, accessToken, token, { title, body, data }) 
         data,
         android: {
           priority: 'HIGH',
-          notification: { channel_id: 'orders', sound: 'default' }
+          // Private: hidden on the lock screen when the phone is set to hide sensitive alerts.
+          notification: { channel_id: 'orders', sound: 'default', visibility: 'PRIVATE' }
         }
       }
     })
@@ -106,7 +108,12 @@ const sendToAllDevices = async (message) => {
   const account = getAccount();
   if (!account) return { sent: 0, skipped: true };
 
-  const devices = await Device.find({}).lean();
+  // Only phones with a current sign-in: changing MOBILE_ADMIN_PASSWORD stops alerts to old phones.
+  if (setupProblem()) return { sent: 0, skipped: true };
+  const devices = await Device.find({
+    sessionVersion: passwordVersion(),
+    sessionExpiresAt: { $gt: new Date() }
+  }).lean();
   if (!devices.length) return { sent: 0 };
 
   const accessToken = await getAccessToken(account);
@@ -131,10 +138,11 @@ const newOrderMessage = (order) => {
   const units = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
   const first = items[0]?.name || 'an item';
   const rest = items.length > 1 ? ` and ${items.length - 1} more` : '';
-  const firstName = String(order.customer?.name || '').trim().split(/\s+/)[0];
+  // No customer details: the alert can show on a locked phone, and the customer's own text
+  // (their name) must not reach the screen where it could pass for a message from the shop.
   return {
     title: `New order: ${money(order.total)}`,
-    body: `${firstName ? `${firstName} ordered ` : ''}${first}${rest} (${units} ${units === 1 ? 'item' : 'items'}), ${
+    body: `${first}${rest} (${units} ${units === 1 ? 'item' : 'items'}), ${
       PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod
     }`,
     data: { type: 'order', orderId: String(order._id || order.id || '') }

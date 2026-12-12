@@ -84,7 +84,15 @@ router.post(
     if (!validToken(token)) return res.status(400).json({ message: 'Invalid alert address.' });
     await Device.updateOne(
       { token },
-      { $set: { platform: 'android', label: String(label || '').slice(0, 60), lastSeenAt: new Date() } },
+      {
+        $set: {
+          platform: 'android',
+          label: String(label || '').slice(0, 60),
+          lastSeenAt: new Date(),
+          sessionVersion: req.mobileSession.pv,
+          sessionExpiresAt: new Date(req.mobileSession.exp)
+        }
+      },
       { upsert: true }
     );
     return res.json({ ok: true, alerts: push.isConfigured() });

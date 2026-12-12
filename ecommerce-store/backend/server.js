@@ -65,12 +65,10 @@ app.get('/api/health', (req, res) => {
 app.use('/api/products', publicReadCors, productRoutes);
 app.use('/api/visit', visitLimiter, visitRoutes);
 
-// The ACE Admin phone app. Its screens run inside the app at https://localhost, so only that
-// origin (plus any in MOBILE_CORS_ORIGINS, for testing on a computer) may call these routes.
+// The ACE Admin phone app. Its screens run inside the Android app at https://localhost, so only
+// that origin (plus any in MOBILE_CORS_ORIGINS, for testing on a computer) may call these routes.
 const mobileOrigins = [
   'https://localhost',
-  'http://localhost',
-  'capacitor://localhost',
   ...(process.env.MOBILE_CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean)
 ];
 const mobileCors = cors({

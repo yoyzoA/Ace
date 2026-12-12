@@ -66,7 +66,7 @@ test('days are counted in Beirut time', () => {
   assert.equal(shopDay(new Date('2026-12-12T10:00:00Z')), '2026-12-12');
 });
 
-test('the new-order alert names the order but not the phone number or address', () => {
+test('the new-order alert names the order but no customer details', () => {
   const message = push.newOrderMessage({
     _id: 'abc123',
     total: 212,
@@ -78,10 +78,20 @@ test('the new-order alert names the order but not the phone number or address', 
     ]
   });
   assert.equal(message.title, 'New order: $212');
-  assert.equal(message.body, 'Rami ordered JBL Flip 6 and 1 more (3 items), Cash');
+  assert.equal(message.body, 'JBL Flip 6 and 1 more (3 items), Cash');
   assert.deepEqual(message.data, { type: 'order', orderId: 'abc123' });
   assert.ok(!JSON.stringify(message).includes('76 123 456'));
   assert.ok(!JSON.stringify(message).includes('Batroun'));
+  assert.ok(!JSON.stringify(message).includes('Rami'));
+});
+
+test('made-up product addresses count as "other", real ones by product', () => {
+  const real = 'a'.repeat(24);
+  const known = (id) => id === real;
+  const path = (p) => countersFor({ path: p, first: false }, PC_UA, known).find((c) => c.kind === 'path').key;
+  assert.equal(path(`/products/${real}`), `/products/${real}`);
+  assert.equal(path(`/products/${'b'.repeat(24)}`), '/other');
+  assert.equal(path('/cart'), '/cart');
 });
 
 test('the Firebase key is read from JSON or base64, and alerts stay off without it', async () => {
@@ -117,10 +127,17 @@ test('alerts sign in to Google and send one message per phone, dropping phones t
     private_key: privateKey.export({ type: 'pkcs8', format: 'pem' })
   });
   push._reset();
+  process.env.MOBILE_ADMIN_PASSWORD = 'a-long-test-password';
+  process.env.MOBILE_SESSION_SECRET = 's'.repeat(40);
+  const { passwordVersion } = require('../mobile/auth');
 
   const Device = require('../models/Device');
   let deleted = null;
-  Device.find = () => ({ lean: async () => [{ token: 'phone-1' }, { token: 'phone-gone' }] });
+  let asked = null;
+  Device.find = (filter) => {
+    asked = filter;
+    return { lean: async () => [{ token: 'phone-1' }, { token: 'phone-gone' }] };
+  };
   Device.deleteMany = async (filter) => {
     deleted = filter;
   };
@@ -140,6 +157,7 @@ test('alerts sign in to Google and send one message per phone, dropping phones t
     const body = JSON.parse(options.body);
     assert.equal(options.headers.Authorization, 'Bearer google-token');
     assert.equal(body.message.android.notification.channel_id, 'orders');
+    assert.equal(body.message.android.notification.visibility, 'PRIVATE');
     if (body.message.token === 'phone-gone') {
       return new Response(JSON.stringify({ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } }), { status: 404 });
     }
@@ -151,9 +169,20 @@ test('alerts sign in to Google and send one message per phone, dropping phones t
     assert.deepEqual(result, { sent: 1, removed: 1 });
     assert.deepEqual(deleted, { token: { $in: ['phone-gone'] } });
     assert.ok(calls[1].url.endsWith('/v1/projects/ace-admin/messages:send'));
+    // Only phones signed in with the current password, whose sign-in hasn't ended.
+    assert.equal(asked.sessionVersion, passwordVersion());
+    assert.ok(asked.sessionExpiresAt.$gt instanceof Date);
+
+    // Without the phone sign-in set up on the server, no phone gets alerts.
+    delete process.env.MOBILE_SESSION_SECRET;
+    calls.length = 0;
+    assert.deepEqual(await push.sendToAllDevices({ title: 't', body: 'b', data: {} }), { sent: 0, skipped: true });
+    assert.equal(calls.length, 0);
   } finally {
     global.fetch = realFetch;
     delete process.env.FIREBASE_SERVICE_ACCOUNT;
+    delete process.env.MOBILE_ADMIN_PASSWORD;
+    delete process.env.MOBILE_SESSION_SECRET;
     push._reset();
   }
 });
