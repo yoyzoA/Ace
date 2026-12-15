@@ -173,3 +173,25 @@ test('an old order saved without a method reads as delivery', () => {
   });
   assert.equal(old.deliveryMethod, 'delivery');
 });
+
+test('an email address is optional and kept in lower case', async () => {
+  const withEmail = await place({
+    customer: { ...customer, email: '  Someone@Example.COM ' },
+    items: oneMouse(),
+    deliveryMethod: 'pickup'
+  });
+  assert.equal(withEmail.statusCode, 201, JSON.stringify(withEmail.body));
+  assert.equal(orders[0].customer.email, 'someone@example.com');
+
+  const without = await place({ customer, items: oneMouse() });
+  assert.equal(without.statusCode, 201, JSON.stringify(without.body));
+  assert.equal(orders[1].customer.email, '');
+});
+
+test('a malformed or overlong email is refused', async () => {
+  const bad = await place({ customer: { ...customer, email: 'not-an-email' }, items: oneMouse() });
+  assert.equal(bad.statusCode, 400);
+  const long = await place({ customer: { ...customer, email: `${'a'.repeat(120)}@example.com` }, items: oneMouse() });
+  assert.equal(long.statusCode, 400);
+  assert.equal(orders.length, 0);
+});

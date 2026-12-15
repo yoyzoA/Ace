@@ -29,6 +29,7 @@ const Checkout = () => {
   const [formValues, setFormValues] = useState({
     name: '',
     phone: '',
+    email: '',
     location: ''
   });
 
@@ -117,6 +118,7 @@ const Checkout = () => {
         customer: {
           name: formValues.name.trim(),
           phone: formValues.phone.trim(),
+          email: formValues.email.trim(),
           location: isPickup ? '' : formValues.location.trim()
         },
         items: cartItems.map((item) => ({
@@ -225,6 +227,24 @@ const Checkout = () => {
               </div>
             </div>
 
+
+            <div className="space-y-2">
+              <label className="field-label" htmlFor="email">
+                Email <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={120}
+                value={formValues.email}
+                onChange={handleChange}
+                className="field"
+                placeholder="you@example.com"
+              />
+              <p className="text-xs text-muted">We email you when your order is ready, delivered or cancelled.</p>
+            </div>
           </section>
 
           <section className="space-y-4">

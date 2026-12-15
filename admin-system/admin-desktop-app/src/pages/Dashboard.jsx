@@ -214,7 +214,7 @@ export default function Dashboard({ navigate }) {
                           {orderNumber(o)} · {o.customer?.name || 'Guest'}
                         </span>
                         <span className="flex items-center gap-1 text-xs text-muted">
-                          <Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(o.createdAt)} · {o.deliveryMethod === 'pickup' ? 'Store pickup' : o.customer?.location}
+                          <Clock className="h-3 w-3" aria-hidden="true" /> {timeAgo(o.createdAt)} · {o.deliveryMethod === 'pickup' ? (o.readyAt ? 'Ready for pickup' : 'Store pickup') : o.customer?.location}
                         </span>
                       </span>
                       <span className="text-sm font-semibold tabular text-ink">{formatMoney(o.total)}</span>

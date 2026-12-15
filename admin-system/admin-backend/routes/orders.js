@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { sendOrderEmail } = require('../services/orderEmails');
 const router = express.Router();
 
 const createHttpError = (status, message) => {
@@ -26,6 +27,12 @@ const normalizeStatus = (value) => {
   }
   return null;
 };
+
+// The order as the admin app expects it, plus what happened with the customer email.
+const withEmailStatus = (order, emailStatus) => ({
+  ...(typeof order.toJSON === 'function' ? order.toJSON() : order),
+  emailStatus
+});
 
 const isTransactionError = (error) => {
   const message = error?.message || '';
@@ -200,10 +207,53 @@ router.patch('/:id/status', async (req, res) => {
       order = await updateOrderWithoutTransaction(id, nextStatus);
     }
 
-    return res.json(order);
+    const emailStatus = await sendOrderEmail(order, nextStatus);
+    return res.json(withEmailStatus(order, emailStatus));
   } catch (error) {
     const status = error.status || 500;
     return res.status(status).json({ message: error.message || 'Failed to update order.' });
+  }
+});
+
+// Mark a pending pickup order as ready (packed and waiting at the store), or take that back.
+// This doesn't change the order's status or stock: it stays Pending until it is picked up.
+router.patch('/:id/ready', async (req, res) => {
+  const { id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ message: 'Invalid order id.' });
+  }
+
+  if (typeof req.body?.ready !== 'boolean') {
+    return res.status(400).json({ message: 'Say whether the order is ready (true or false).' });
+  }
+
+  try {
+    const order = await Order.findById(id);
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found.' });
+    }
+    if (order.deliveryMethod !== 'pickup') {
+      return res.status(400).json({ message: 'Only pickup orders can be marked ready for pickup.' });
+    }
+    if (order.status !== 'Pending') {
+      return res.status(400).json({ message: 'Only pending orders can be marked ready for pickup.' });
+    }
+
+    const updated = await Order.findOneAndUpdate(
+      { _id: id, status: 'Pending', deliveryMethod: 'pickup' },
+      { $set: { readyAt: req.body.ready ? new Date() : null } },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(409).json({ message: 'Order status changed while processing.' });
+    }
+
+    // Email the customer only when it becomes ready, not when that is taken back.
+    const emailStatus = req.body.ready ? await sendOrderEmail(updated, 'ready') : { sent: false, reason: 'none' };
+    return res.json(withEmailStatus(updated, emailStatus));
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to update order.' });
   }
 });
 

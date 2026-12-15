@@ -10,7 +10,8 @@ const DELIVERY_METHODS = Object.keys(DELIVERY_FEES);
 const MAX_LINES = 20; // different products in one order
 const MAX_QUANTITY = 10; // units of one product
 const MAX_PENDING_PER_PHONE = 3; // undelivered orders for one phone number
-const MAX_LENGTH = { name: 80, phone: 30, location: 300 };
+const MAX_LENGTH = { name: 80, phone: 30, location: 300, email: 120 };
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // How the customer will pay: cash (on delivery or pickup) or Whish.
 const PAYMENT_METHODS = ['COD', 'WHISH'];
 
@@ -262,7 +263,9 @@ const createOrder = async (req, res) => {
       name: normalizeString(customerInput.name),
       phone: normalizeString(customerInput.phone),
       // A pickup order needs no address, so none is kept for it.
-      location: isPickup ? '' : normalizeString(customerInput.location)
+      location: isPickup ? '' : normalizeString(customerInput.location),
+      // Optional: lets the shop email order updates.
+      email: normalizeString(customerInput.email).toLowerCase()
     };
 
     if (!customer.name || !customer.phone) {
@@ -277,6 +280,10 @@ const createOrder = async (req, res) => {
         throw createHttpError(400, `Please shorten the ${field} (up to ${max} characters).`);
       }
     });
+
+    if (customer.email && !EMAIL_PATTERN.test(customer.email)) {
+      throw createHttpError(400, 'Please check the email address, or leave it empty.');
+    }
 
     const phoneDigits = customer.phone.replace(/\D/g, '');
     if (phoneDigits.length < 7 || phoneDigits.length > 15) {

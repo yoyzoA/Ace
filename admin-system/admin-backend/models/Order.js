@@ -18,7 +18,9 @@ const customerSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
     // Required for delivery orders (checked when the order is placed); empty for store pickup.
-    location: { type: String, trim: true, default: '' }
+    location: { type: String, trim: true, default: '' },
+    // Optional. Used only to email the customer about this order (ready, delivered, cancelled).
+    email: { type: String, trim: true, lowercase: true, default: '' }
   },
   { _id: false }
 );
@@ -39,7 +41,10 @@ const orderSchema = new mongoose.Schema(
       enum: ['Pending', 'Completed', 'Cancelled'],
       default: 'Pending'
     },
-    completedAt: { type: Date }
+    completedAt: { type: Date },
+    // Set in ACE Admin when a pickup order is packed and waiting at the store.
+    // The order stays Pending (stock stays held) until it is marked as picked up.
+    readyAt: { type: Date, default: null }
   },
   { timestamps: true, versionKey: false }
 );

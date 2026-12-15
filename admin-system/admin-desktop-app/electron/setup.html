@@ -135,6 +135,22 @@
           <div class="error" id="AWS_SECRET_ACCESS_KEY-error"></div>
         </fieldset>
 
+        <fieldset>
+          <legend>Order emails <span class="optional">optional</span></legend>
+          <p class="hint">Emails customers who gave an address when their order is ready, delivered, picked up or cancelled. Use the send-only Amazon SES key, not your main AWS login.</p>
+          <label for="SES_ACCESS_KEY_ID">Email key ID</label>
+          <input id="SES_ACCESS_KEY_ID" autocomplete="off" spellcheck="false" placeholder="AKIA…" />
+          <div class="error" id="SES_ACCESS_KEY_ID-error"></div>
+
+          <label for="SES_SECRET_ACCESS_KEY">Email key secret</label>
+          <input id="SES_SECRET_ACCESS_KEY" type="password" autocomplete="off" spellcheck="false" />
+          <div class="error" id="SES_SECRET_ACCESS_KEY-error"></div>
+
+          <label for="MAIL_FROM">Send emails from</label>
+          <input id="MAIL_FROM" type="email" autocomplete="off" spellcheck="false" placeholder="orders@acecomputerslb.com" />
+          <div class="error" id="MAIL_FROM-error"></div>
+        </fieldset>
+
         <button type="submit" class="primary" id="save">Save and open the admin app</button>
       </form>
 
