@@ -34,7 +34,7 @@ export const siteConfig = {
   social: {
     facebook: 'https://www.facebook.com/acecomputerslb',
     instagram: 'https://www.instagram.com/acecomputers.sarl',
-    tiktok: 'https://www.tiktok.com/@acecomputerrs'
+    tiktok: 'https://www.tiktok.com/@acecomputerslb'
   },
   team: [{ name: 'Tony Assal', role: 'Owner' }],
   gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID || '',
