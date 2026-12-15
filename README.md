@@ -42,7 +42,7 @@ These live in `ecommerce-store/frontend/src/data/siteConfig.js`. Change them the
 | Owner | Tony Assal |
 | Payment | Cash, or Whish. Whish details are sent to the customer on WhatsApp; no account number is shown on the site |
 | Delivery | Pickup in store, or delivery for a small fee |
-| Social | [Facebook](https://www.facebook.com/acecomputerslb), [Instagram](https://www.instagram.com/acecomputers.sarl), [TikTok](https://www.tiktok.com/@acecomputerrs) |
+| Social | [Facebook](https://www.facebook.com/acecomputerslb), [Instagram](https://www.instagram.com/acecomputers.sarl), [TikTok](https://www.tiktok.com/@acecomputerslb) |
 | Google rating shown | 4.5 from 33 reviews. Update `reviews` in `siteConfig.js` now and then |
 
 Brand colours come from the logo: royal blue `#014fda` (buttons, links), lighter blue `#3d7ff5`, and
