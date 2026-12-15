@@ -46,6 +46,7 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 - `published: false` hides the product from the site but keeps it in the admin app.
 - A sale applies only when `0 < salePrice < price`. The store API sends `salePrice` only then and charges it (`effectivePrice` in `orderController.js`); the website uses `utils/pricing.js` (`getPrice`, `isOnSale`) everywhere a price is shown, totalled, filtered or sorted.
 - Available to sell = `stock - reserved`. An order reserves stock; **Completed** deducts it; **Cancelled** releases it. Order statuses: `Pending`, `Completed`, `Cancelled`.
+- Orders have `deliveryMethod`: `delivery` (fee charged, `customer.location` required) or `pickup` (no fee, no location; collected at the store from `siteConfig.location`). Old orders without it are deliveries. The server charges from `DELIVERY_FEES` in `orderController.js`; the website only shows the fee from `frontend/src/utils/delivery.js`, so keep the two in step. **Completed** means delivered or picked up.
 - Collections are derived in `frontend/src/data/collections.js`, not stored:
   - **Speakers**: name or subcategory matches speaker or soundbar.
   - **Second-hand**: `condition === 'used'`, or the name says used, refurbished or open box.

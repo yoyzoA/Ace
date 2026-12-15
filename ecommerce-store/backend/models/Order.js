@@ -17,7 +17,8 @@ const customerSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
-    location: { type: String, required: true, trim: true }
+    // Required for delivery orders (checked when the order is placed); empty for store pickup.
+    location: { type: String, trim: true, default: '' }
   },
   { _id: false }
 );
@@ -27,6 +28,9 @@ const orderSchema = new mongoose.Schema(
     customer: { type: customerSchema, required: true },
     items: { type: [orderItemSchema], required: true },
     subtotal: { type: Number, required: true },
+    // 'delivery' (we bring it, fee charged) or 'pickup' (collected at the store, no fee).
+    // Orders from before pickup existed have no value saved and read as 'delivery'.
+    deliveryMethod: { type: String, enum: ['delivery', 'pickup'], default: 'delivery' },
     deliveryFee: { type: Number, required: true, default: 5 },
     total: { type: Number, required: true },
     paymentMethod: { type: String, default: 'COD' },

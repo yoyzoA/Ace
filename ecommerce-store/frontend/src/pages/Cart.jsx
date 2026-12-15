@@ -7,6 +7,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPrice } from '../utils/formatters';
 import { getAvailableStock } from '../utils/inventory';
 import Breadcrumbs from '../components/Breadcrumbs';
+import { DELIVERY_FEE } from '../utils/delivery';
 import { getPrice, isOnSale } from '../utils/pricing';
 
 const Cart = () => {
@@ -82,7 +83,7 @@ const Cart = () => {
   );
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.lineTotal, 0);
-  const deliveryFee = cartItems.length ? 5 : 0;
+  const deliveryFee = cartItems.length ? DELIVERY_FEE : 0;
   const total = subtotal + deliveryFee;
   const hasBlockingIssues = cartItems.some((item) => item.hasIssue);
 
@@ -237,7 +238,10 @@ const Cart = () => {
               <dd className="font-medium text-ink">{formatPrice(subtotal)}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-muted">Delivery</dt>
+              <dt className="text-muted">
+                Delivery
+                <span className="block text-xs">Free if you pick it up in Batroun</span>
+              </dt>
               <dd className="font-medium text-ink">{formatPrice(deliveryFee)}</dd>
             </div>
             <div className="flex items-center justify-between border-t border-lineStrong/60 pt-4">
@@ -258,7 +262,7 @@ const Cart = () => {
           >
             Proceed to checkout
           </button>
-          <p className="text-center text-xs text-muted">Pay cash on delivery or with Whish. No card needed.</p>
+          <p className="text-center text-xs text-muted">Pay cash or with Whish. Choose pickup or delivery at checkout.</p>
           <Link to="/products" className="block text-center text-sm font-semibold text-accent hover:text-accentHover">
             Continue shopping
           </Link>

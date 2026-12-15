@@ -10,6 +10,8 @@ import {
   RefreshCw,
   Search,
   ShoppingBag,
+  Store,
+  Truck,
   XCircle
 } from 'lucide-react';
 import { Drawer, EmptyState, ErrorBanner, Skeleton, StatusBadge, Thumb, useConfirm, useToast } from '../components/ui';
@@ -26,7 +28,22 @@ const RANGES = [
   { id: '30', label: 'Last 30 days', days: 30 }
 ];
 
-const paymentLabel = (order) => (order.paymentMethod === 'WHISH' ? 'Whish' : 'Cash on delivery');
+// Orders from before pickup existed have no deliveryMethod: they are deliveries.
+const isPickup = (order) => order.deliveryMethod === 'pickup';
+const methodLabel = (order) => (isPickup(order) ? 'Store pickup' : 'Delivery');
+const paymentLabel = (order) => {
+  if (order.paymentMethod === 'WHISH') return 'Whish';
+  return isPickup(order) ? 'Cash at pickup' : 'Cash on delivery';
+};
+const placeLine = (order) => (isPickup(order) ? 'Store pickup' : order.customer?.location || '');
+
+function MethodChip({ order }) {
+  return isPickup(order) ? (
+    <span className="chip bg-successSoft text-success">
+      <Store className="h-3 w-3" aria-hidden="true" /> Pickup
+    </span>
+  ) : null;
+}
 
 const itemCount = (order) => (order.items || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
 const ageDays = (order) => (Date.now() - new Date(order.createdAt).getTime()) / 86400000;
@@ -43,9 +60,11 @@ const orderSummaryText = (order) =>
   [
     `ACE Computers order ${orderNumber(order)}`,
     ...(order.items || []).map((i) => `• ${i.quantity} × ${i.name} — ${formatMoney(i.price * i.quantity)}`),
-    `Delivery: ${formatMoney(order.deliveryFee)}`,
+    isPickup(order) ? 'Pickup at the store: no delivery fee' : `Delivery: ${formatMoney(order.deliveryFee)}`,
     `Total: ${formatMoney(order.total)} (${paymentLabel(order).toLowerCase()})`,
-    `Deliver to: ${order.customer?.name || ''}, ${order.customer?.location || ''}`
+    isPickup(order)
+      ? `Pickup by: ${order.customer?.name || ''}`
+      : `Deliver to: ${order.customer?.name || ''}, ${order.customer?.location || ''}`
   ].join('\n');
 
 const copy = async (text) => {
@@ -81,7 +100,7 @@ function OrderPanel({ order, onClose, onStatus, busy }) {
             </button>
             <button type="button" className="btn-primary bg-success hover:bg-success/90" onClick={() => onStatus(order, 'Completed')} disabled={Boolean(busy)}>
               <CheckCircle2 className="h-4 w-4" />
-              {busy === 'Completed' ? 'Saving…' : 'Mark as delivered'}
+              {busy === 'Completed' ? 'Saving…' : isPickup(order) ? 'Mark as picked up' : 'Mark as delivered'}
             </button>
           </div>
         ) : null
@@ -90,13 +109,19 @@ function OrderPanel({ order, onClose, onStatus, busy }) {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={order.status} />
+          <span className={`chip ${isPickup(order) ? 'bg-successSoft text-success' : 'bg-sunken text-muted'}`}>
+            {isPickup(order) ? <Store className="h-3 w-3" aria-hidden="true" /> : <Truck className="h-3 w-3" aria-hidden="true" />}
+            {methodLabel(order)}
+          </span>
           {order.status === 'Pending' && ageDays(order) >= 2 ? (
             <span className="chip bg-warnSoft text-warn">
               <Clock className="h-3 w-3" /> Waiting {Math.floor(ageDays(order))} days
             </span>
           ) : null}
           {order.status === 'Completed' && order.completedAt ? (
-            <span className="text-xs text-muted">Delivered {formatDate(order.completedAt)}</span>
+            <span className="text-xs text-muted">
+              {isPickup(order) ? 'Picked up' : 'Delivered'} {formatDate(order.completedAt)}
+            </span>
           ) : null}
         </div>
 
@@ -111,7 +136,12 @@ function OrderPanel({ order, onClose, onStatus, busy }) {
                 <span className="select-all text-ink">{phone}</span>
               </p>
             ) : null}
-            {order.customer?.location ? (
+            {isPickup(order) ? (
+              <p className="flex items-start gap-2">
+                <Store className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="text-ink">Picks up at the store (no delivery)</span>
+              </p>
+            ) : order.customer?.location ? (
               <p className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="select-all">{order.customer.location}</span>
@@ -163,8 +193,8 @@ function OrderPanel({ order, onClose, onStatus, busy }) {
               <dd className="tabular">{formatMoney(order.subtotal)}</dd>
             </div>
             <div className="flex justify-between text-muted">
-              <dt>Delivery</dt>
-              <dd className="tabular">{formatMoney(order.deliveryFee)}</dd>
+              <dt>{isPickup(order) ? 'Pickup' : 'Delivery'}</dt>
+              <dd className="tabular">{isPickup(order) ? 'Free' : formatMoney(order.deliveryFee)}</dd>
             </div>
             <div className="flex justify-between text-base font-semibold text-ink">
               <dt>Total</dt>
@@ -176,7 +206,7 @@ function OrderPanel({ order, onClose, onStatus, busy }) {
 
         {order.status === 'Pending' ? (
           <p className="text-xs text-muted">
-            Marking as delivered takes the items out of stock. Cancelling releases the items held for this order.
+            Marking as {isPickup(order) ? 'picked up' : 'delivered'} takes the items out of stock. Cancelling releases the items held for this order.
           </p>
         ) : null}
       </div>
@@ -235,7 +265,7 @@ export default function Orders({ intent, clearIntent }) {
       if (tab !== 'All' && o.status !== tab) return false;
       if (since && new Date(o.createdAt) < since) return false;
       if (!q) return true;
-      const text = [orderNumber(o), o.customer?.name, o.customer?.phone, o.customer?.location, ...(o.items || []).map((i) => i.name)]
+      const text = [orderNumber(o), o.customer?.name, o.customer?.phone, placeLine(o), ...(o.items || []).map((i) => i.name)]
         .join(' ')
         .toLowerCase()
         .replace('#', '');
@@ -259,7 +289,11 @@ export default function Orders({ intent, clearIntent }) {
     try {
       const updated = await updateOrderStatus(productId(order), status);
       replaceOrder(updated);
-      toast(status === 'Completed' ? `Order ${orderNumber(order)} marked as delivered.` : `Order ${orderNumber(order)} cancelled.`);
+      toast(
+        status === 'Completed'
+          ? `Order ${orderNumber(order)} marked as ${isPickup(order) ? 'picked up' : 'delivered'}.`
+          : `Order ${orderNumber(order)} cancelled.`
+      );
       // Stock and sales figures changed: refresh them in the background.
       if (products.data) loadProducts();
       loadSummary();
@@ -277,13 +311,14 @@ export default function Orders({ intent, clearIntent }) {
       { label: 'Status', value: (o) => o.status },
       { label: 'Customer', value: (o) => o.customer?.name },
       { label: 'Phone', value: (o) => o.customer?.phone },
+      { label: 'Method', value: (o) => methodLabel(o) },
       { label: 'Location', value: (o) => o.customer?.location },
       { label: 'Items', value: (o) => (o.items || []).map((i) => `${i.quantity} x ${i.name}`).join('; ') },
       { label: 'Subtotal', value: (o) => o.subtotal },
       { label: 'Delivery', value: (o) => o.deliveryFee },
       { label: 'Total', value: (o) => o.total },
       { label: 'Payment', value: (o) => paymentLabel(o) },
-      { label: 'Delivered', value: (o) => (o.completedAt ? new Date(o.completedAt).toLocaleString('en-GB') : '') }
+      { label: 'Delivered or picked up', value: (o) => (o.completedAt ? new Date(o.completedAt).toLocaleString('en-GB') : '') }
     ], filtered);
     toast(`Exported ${filtered.length} orders.`);
   };
@@ -390,7 +425,7 @@ export default function Orders({ intent, clearIntent }) {
                     </td>
                     <td className="px-3 py-3">
                       <p className="truncate font-medium text-ink">{o.customer?.name || 'Guest'}</p>
-                      <p className="truncate text-xs text-muted">{o.customer?.location}</p>
+                      <p className="truncate text-xs text-muted">{placeLine(o)}</p>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
@@ -406,6 +441,7 @@ export default function Orders({ intent, clearIntent }) {
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status={o.status} />
+                        <MethodChip order={o} />
                         {o.paymentMethod === 'WHISH' ? <span className="chip bg-accentSoft text-accent">Whish</span> : null}
                         {o.status === 'Pending' && ageDays(o) >= 2 ? (
                           <span className="chip bg-warnSoft text-warn" title="Waiting for more than 2 days">
@@ -428,10 +464,11 @@ export default function Orders({ intent, clearIntent }) {
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-ink">{orderNumber(o)}</span>
                       <StatusBadge status={o.status} />
+                      <MethodChip order={o} />
                     </div>
                     <p className="mt-1 truncate text-sm text-ink">{o.customer?.name || 'Guest'}</p>
                     <p className="truncate text-xs text-muted">
-                      {timeAgo(o.createdAt)} · {itemCount(o)} item{itemCount(o) === 1 ? '' : 's'} · {o.customer?.location}
+                      {timeAgo(o.createdAt)} · {itemCount(o)} item{itemCount(o) === 1 ? '' : 's'} · {placeLine(o)}
                     </p>
                   </div>
                   <span className="font-semibold tabular text-ink">{formatMoney(o.total)}</span>
