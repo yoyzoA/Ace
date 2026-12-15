@@ -45,7 +45,9 @@ const fetchJson = async (url, options = {}) => {
 
   if (!response.ok) {
     const message = payload?.error || payload?.message || `Request failed: ${response.status}`;
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
   return payload;
@@ -70,7 +72,9 @@ export const getProductById = async (id) => {
     );
 
     if (!product) {
-      throw new Error('Product not found');
+      const error = new Error('Product not found');
+      error.status = 404;
+      throw error;
     }
 
     return normalizeProduct(product);

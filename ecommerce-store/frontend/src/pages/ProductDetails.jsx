@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Banknote, Check, ImageOff, Minus, Plus, ShoppingBag, Store } from 'lucide-react';
 import ProductGrid from '../components/ProductGrid';
@@ -13,6 +13,7 @@ import { siteConfig } from '../data/siteConfig';
 import { getAvailableStock } from '../utils/inventory';
 import Price from '../components/Price';
 import { discountPercent, getPrice, isOnSale } from '../utils/pricing';
+import { productImageUrls, productMetaDescription, productSchema } from '../utils/productSeo';
 
 
 const StockLine = ({ available }) => {
@@ -37,6 +38,7 @@ const ProductDetails = () => {
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
   const [status, setStatus] = useState('idle');
+  const [notFound, setNotFound] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
@@ -44,10 +46,21 @@ const ProductDetails = () => {
 
   usePageStatus(status);
 
+  const schema = useMemo(
+    () => (product ? productSchema(product, siteConfig.siteUrl) : null),
+    [product]
+  );
+
   usePageMeta({
-    title: product ? product.name : 'Product Details',
-    description:
-      product?.description || 'Explore specs, pricing, and availability for this product.'
+    title: product ? product.name : 'Product not found',
+    description: product
+      ? productMetaDescription(product)
+      : 'This product is no longer in our catalog.',
+    image: product ? productImageUrls(product, siteConfig.siteUrl)[0] : undefined,
+    schema,
+    // only a product that is really gone, not a slow or failed connection
+    noindex: notFound,
+    pending: !product && !notFound
   });
 
   useEffect(() => {
@@ -56,6 +69,7 @@ const ProductDetails = () => {
     const loadProduct = async () => {
       try {
         setStatus('loading');
+        setNotFound(false);
         setProduct(null);
         setRelated([]);
         setActiveImage(0);
@@ -87,6 +101,7 @@ const ProductDetails = () => {
       } catch (error) {
         console.error(error);
         if (isActive) {
+          setNotFound(error?.status === 404 || error?.status === 400);
           setStatus('error');
         }
       }

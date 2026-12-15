@@ -84,6 +84,11 @@ Ensure CloudFront returns `index.html` for 403/404 by using the `CustomErrorResp
 
 ## Prerendering and the clean-URL CloudFront Function (one-time setup)
 
+Step-by-step console instructions (and the Google Search Console steps) are in
+[`google-search.md`](google-search.md). The commands below do the same from the AWS CLI.
+The build also writes one page file per product (`products/<id>/index.html`), which this
+function serves at `/products/<id>`.
+
 The frontend build now also produces static HTML snapshots for crawler/AI visibility
 (see `frontend/scripts/prerender.mjs` and `frontend/scripts/generate-sitemap.mjs`).
 The deploy workflow (`.github/workflows/deploy.yml`) already: builds, syncs to S3,

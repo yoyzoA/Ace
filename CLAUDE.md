@@ -70,6 +70,7 @@ When asked to write or fix product information:
   - The palette comes from the logo. Admin app tokens are RGB triplets in its `index.css`, with light and dark themes.
 - Copy is plain, short and friendly, in sentence case. Say "cash or Whish", "pickup or delivery", "Batroun".
 - Pages set their title and description with `usePageMeta`. New routes go in `App.jsx` **and** `scripts/generate-sitemap.mjs`.
+- Search: after `vite build`, `postbuild` writes `sitemap.xml` and `dist/products/<id>/index.html` for every shown product (`scripts/generate-product-pages.mjs`, live-data builds only). Product structured data comes from `src/utils/productSeo.js`, shared by the product page and that script; keep them in step.
 - Seasonal: `src/data/christmas.js` (`enabled`, `startsOn`/`endsOn`, `bannerProductIds`, `giftIds`). 147 photo-less products are hidden for the 2026 season.
 - Must work at 390px phone width with no horizontal scroll. Check the header nav at 1024px too, since links have wrapped there before.
 
@@ -92,7 +93,8 @@ When asked to write or fix product information:
 
 ## Open items (owner to do in AWS/Atlas)
 
-- CloudFront (website): set default root object `index.html`, add a 403 → `/index.html` (200) error response, and attach a security-headers policy.
+- CloudFront (website): set default root object `index.html`, attach the `spa-clean-urls` viewer-request function, and return `/index.html` with **200** for 403 and 404. Until then every page address answers Google with an error code and the site isn't indexed. Steps: `ecommerce-store/deployment/google-search.md`. Also attach a security-headers policy.
+- Google Search Console (DNS-verified domain property, submit `sitemap.xml`) and the Google Business Profile website link. Same guide.
 - MFA on the AWS root user and the IAM user.
 - Atlas: restrict Network Access to the EB server IP and the shop PC, and use a strong DB password.
 - Create the `ace-admin-uploads` IAM user and key for photo uploads (see README section 10).

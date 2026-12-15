@@ -4,7 +4,8 @@ import { usePageMeta } from '../hooks/usePageMeta';
 const NotFound = () => {
   usePageMeta({
     title: 'Page not found',
-    description: 'The page you are looking for could not be found.'
+    description: 'The page you are looking for could not be found.',
+    noindex: true
   });
 
   return (
