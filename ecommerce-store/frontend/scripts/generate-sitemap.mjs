@@ -5,9 +5,8 @@
 
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fetchCatalog, SITE_URL } from './lib/catalog.mjs';
 
-const SITE_URL = (process.env.VITE_SITE_URL || 'https://acecomputerslb.com').replace(/\/$/, '');
-const API_BASE_URL = process.env.VITE_API_BASE_URL || 'https://d3gq8urup3ba6k.cloudfront.net';
 const DIST_DIR = path.resolve('dist');
 
 const STATIC_ROUTES = [
@@ -38,20 +37,16 @@ const escapeXml = (value) =>
     }
   });
 
-async function fetchProductIds() {
-  const res = await fetch(`${API_BASE_URL}/api/products`);
-  if (!res.ok) {
-    throw new Error(`Products API responded with ${res.status}`);
-  }
-  const payload = await res.json();
-  const products = payload.data || [];
-  return products.map((product) => product._id || product.id).filter(Boolean);
-}
+// Google uses <lastmod> to decide what to re-read first. Date only (YYYY-MM-DD).
+const lastmodOf = (product) => {
+  const date = new Date(product.updatedAt || product.createdAt || '');
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+};
 
 async function main() {
-  let productIds = [];
+  let products = [];
   try {
-    productIds = await fetchProductIds();
+    products = await fetchCatalog();
   } catch (error) {
     console.warn('[sitemap] Could not fetch products, sitemap will only include static pages.');
     console.warn(error?.message || error);
@@ -62,16 +57,18 @@ async function main() {
       ({ loc, priority }) =>
         `  <url>\n    <loc>${escapeXml(SITE_URL + loc)}</loc>\n    <priority>${priority}</priority>\n  </url>`
     ),
-    ...productIds.map(
-      (id) =>
-        `  <url>\n    <loc>${escapeXml(`${SITE_URL}/products/${id}`)}</loc>\n    <priority>0.6</priority>\n  </url>`
-    )
+    ...products.map((product) => {
+      const lastmod = lastmodOf(product);
+      return `  <url>\n    <loc>${escapeXml(`${SITE_URL}/products/${product.id}`)}</loc>\n${
+        lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''
+      }    <priority>0.6</priority>\n  </url>`;
+    })
   ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 
   await writeFile(path.join(DIST_DIR, 'sitemap.xml'), xml);
-  console.log(`[sitemap] Wrote sitemap.xml with ${urls.length} URL(s) (${productIds.length} products).`);
+  console.log(`[sitemap] Wrote sitemap.xml with ${urls.length} URL(s) (${products.length} products).`);
 }
 
 main().catch((error) => {

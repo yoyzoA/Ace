@@ -84,7 +84,7 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
 ecommerce-store/
   frontend/
     public/               logo, favicon, product photos (products/<id>.webp), robots.txt, llms.txt
-    scripts/              sitemap + prerender (run during deploy)
+    scripts/              sitemap, product pages, prerender (run during deploy)
     src/
       data/siteConfig.js  store facts, menu, home page text      ← most common edits
       data/christmas.js   Christmas season settings and gift list
@@ -226,8 +226,11 @@ All in `ecommerce-store/frontend/src/`. Merge to `main` and the site redeploys i
 | Colours | `tailwind.config.js` and `index.css` |
 | Google Analytics | GitHub variable `VITE_GA_MEASUREMENT_ID` (blank = off) |
 
-The sitemap is generated on every build (`scripts/generate-sitemap.mjs`). Add new pages there. After
-deploy, every page is prerendered to static HTML so Google sees full content.
+The sitemap is generated on every build (`scripts/generate-sitemap.mjs`). Add new pages there. Each
+build also writes a page file per product with its own title, photo, price and stock for Google
+(`scripts/generate-product-pages.mjs`), and after deploy the main pages are prerendered to static HTML.
+Getting the site into Google also needs a few one-time steps in AWS and Google Search Console:
+see [`ecommerce-store/deployment/google-search.md`](ecommerce-store/deployment/google-search.md).
 
 ---
 
