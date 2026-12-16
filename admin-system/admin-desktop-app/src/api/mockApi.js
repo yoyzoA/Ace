@@ -56,7 +56,13 @@ export const updateOrderStatus = async (id, status) => {
   orders = orders.map((o) =>
     o._id === id ? { ...o, status, completedAt: status === 'Completed' ? new Date().toISOString() : null } : o
   );
-  return clone(orders.find((o) => o._id === id));
+  return { ...clone(orders.find((o) => o._id === id)), emailStatus: { sent: false, reason: 'not-set-up' } };
+};
+
+export const setOrderReady = async (id, ready) => {
+  await wait();
+  orders = orders.map((o) => (o._id === id ? { ...o, readyAt: ready ? new Date().toISOString() : null } : o));
+  return { ...clone(orders.find((o) => o._id === id)), emailStatus: { sent: false, reason: 'not-set-up' } };
 };
 
 const dayKey = (date) => new Date(date).toISOString().slice(0, 10);

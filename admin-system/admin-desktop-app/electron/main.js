@@ -250,8 +250,11 @@ const registerIpcHandlers = () => {
       MONGODB_URI: saved.MONGODB_URI || '',
       ADMIN_EMAIL: saved.ADMIN_EMAIL || '',
       AWS_ACCESS_KEY_ID: saved.AWS_ACCESS_KEY_ID || '',
+      SES_ACCESS_KEY_ID: saved.SES_ACCESS_KEY_ID || '',
+      MAIL_FROM: saved.MAIL_FROM || '',
       hasPassword: Boolean(saved.ADMIN_PASSWORD),
-      hasAwsSecret: Boolean(saved.AWS_SECRET_ACCESS_KEY)
+      hasAwsSecret: Boolean(saved.AWS_SECRET_ACCESS_KEY),
+      hasSesSecret: Boolean(saved.SES_SECRET_ACCESS_KEY)
     };
   });
 

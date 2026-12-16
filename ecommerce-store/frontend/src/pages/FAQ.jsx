@@ -14,7 +14,7 @@ const faqs = [
   {
     question: 'Do you offer delivery or in-store pickup?',
     answer:
-      'Both. You can pick up your order in-store in Batroun, or have it delivered; a delivery fee applies at checkout.'
+      'Both. At checkout, choose pickup from our store in Batroun, which is free, or delivery for a small fee shown before you order.'
   },
   {
     question: 'Where are you located?',

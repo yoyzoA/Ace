@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Banknote, ImageOff, Lock, ShoppingBag, Smartphone } from 'lucide-react';
+import { Banknote, ImageOff, Lock, MapPin, ShoppingBag, Smartphone, Store, Truck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { getProducts, placeOrder } from '../services/api';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -8,11 +8,13 @@ import { formatPrice } from '../utils/formatters';
 import { getAvailableStock } from '../utils/inventory';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { getPrice } from '../utils/pricing';
+import { DELIVERY_FEE, deliveryFeeFor } from '../utils/delivery';
+import { siteConfig } from '../data/siteConfig';
 
 const Checkout = () => {
   usePageMeta({
     title: 'Checkout',
-    description: 'Confirm your details and place a cash-on-delivery order.'
+    description: 'Confirm your details, choose pickup or delivery, and place your order.'
   });
 
   const navigate = useNavigate();
@@ -22,9 +24,12 @@ const Checkout = () => {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [payment, setPayment] = useState('COD');
+  const [method, setMethod] = useState('delivery');
+  const isPickup = method === 'pickup';
   const [formValues, setFormValues] = useState({
     name: '',
     phone: '',
+    email: '',
     location: ''
   });
 
@@ -88,7 +93,7 @@ const Checkout = () => {
   );
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.lineTotal, 0);
-  const deliveryFee = cartItems.length ? 5 : 0;
+  const deliveryFee = cartItems.length ? deliveryFeeFor(method) : 0;
   const total = subtotal + deliveryFee;
   const hasBlockingIssues = cartItems.some((item) => item.hasIssue);
 
@@ -113,13 +118,15 @@ const Checkout = () => {
         customer: {
           name: formValues.name.trim(),
           phone: formValues.phone.trim(),
-          location: formValues.location.trim()
+          email: formValues.email.trim(),
+          location: isPickup ? '' : formValues.location.trim()
         },
         items: cartItems.map((item) => ({
           productId: item.productId,
           quantity: item.quantity
         })),
-        paymentMethod: payment
+        paymentMethod: payment,
+        deliveryMethod: method
       };
 
       const response = await placeOrder(payload);
@@ -128,7 +135,11 @@ const Checkout = () => {
         throw new Error('Order placed but no order ID was returned.');
       }
       clearCart();
-      navigate(`/order-success/${orderId}${payment === 'WHISH' ? '?pay=whish' : ''}`, { replace: true });
+      const params = new URLSearchParams();
+      if (payment === 'WHISH') params.set('pay', 'whish');
+      if (isPickup) params.set('pickup', '1');
+      const query = params.toString();
+      navigate(`/order-success/${orderId}${query ? `?${query}` : ''}`, { replace: true });
     } catch (submitError) {
       setError(submitError?.message || 'Failed to place order.');
     } finally {
@@ -216,21 +227,103 @@ const Checkout = () => {
               </div>
             </div>
 
+
             <div className="space-y-2">
-              <label className="field-label" htmlFor="location">
-                Delivery location
+              <label className="field-label" htmlFor="email">
+                Email <span className="font-normal text-muted">(optional)</span>
               </label>
               <input
-                id="location"
-                name="location"
-                required
-                autoComplete="street-address"
-                value={formValues.location}
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={120}
+                value={formValues.email}
                 onChange={handleChange}
                 className="field"
-                placeholder="Street, city, landmark"
+                placeholder="you@example.com"
               />
+              <p className="text-xs text-muted">We email you when your order is ready, delivered or cancelled.</p>
             </div>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="font-display text-xl font-semibold text-ink">Pickup or delivery</h2>
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Pickup or delivery">
+              {[
+                {
+                  id: 'delivery',
+                  Icon: Truck,
+                  title: `Delivery, ${formatPrice(DELIVERY_FEE)}`,
+                  text: 'We bring it to the address you give us.'
+                },
+                {
+                  id: 'pickup',
+                  Icon: Store,
+                  title: 'Pickup, free',
+                  text: 'Collect it from our store in Batroun. No delivery fee.'
+                }
+              ].map(({ id, Icon, title, text }) => (
+                <label
+                  key={id}
+                  className={`flex cursor-pointer items-start gap-4 rounded-2xl border-2 p-4 transition-colors ${
+                    method === id ? 'border-accent bg-brandSoft/50' : 'border-line hover:border-accent/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="deliveryMethod"
+                    value={id}
+                    checked={method === id}
+                    onChange={() => setMethod(id)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#014fda]"
+                  />
+                  <span>
+                    <span className="flex items-center gap-2 font-semibold text-ink">
+                      <Icon className="h-4 w-4 text-accent" aria-hidden="true" />
+                      {title}
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted">{text}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {isPickup ? (
+              <div className="flex items-start gap-3 rounded-2xl bg-mist p-4 text-sm">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <p className="font-semibold text-ink">Pick up at {siteConfig.location}</p>
+                  <p className="text-muted">
+                    We call to confirm your order, then keep it ready for you. {siteConfig.hoursNote}
+                  </p>
+                  <a
+                    href={siteConfig.directionsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block font-semibold text-accent hover:text-accentHover"
+                  >
+                    Get directions
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className="field-label" htmlFor="location">
+                  Delivery location
+                </label>
+                <input
+                  id="location"
+                  name="location"
+                  required
+                  autoComplete="street-address"
+                  value={formValues.location}
+                  onChange={handleChange}
+                  className="field"
+                  placeholder="Street, city, landmark"
+                />
+              </div>
+            )}
           </section>
 
           <section className="space-y-4">
@@ -296,7 +389,7 @@ const Checkout = () => {
             </button>
             <p className="flex items-center gap-1.5 text-xs text-muted">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Your details are only used to deliver this order.
+              Your details are only used for this order.
             </p>
           </div>
         </form>
@@ -342,8 +435,8 @@ const Checkout = () => {
               <dd className="font-medium text-ink">{formatPrice(subtotal)}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-muted">Delivery</dt>
-              <dd className="font-medium text-ink">{formatPrice(deliveryFee)}</dd>
+              <dt className="text-muted">{isPickup ? 'Pickup in Batroun' : 'Delivery'}</dt>
+              <dd className="font-medium text-ink">{isPickup ? 'Free' : formatPrice(deliveryFee)}</dd>
             </div>
             <div className="flex items-center justify-between border-t border-lineStrong/60 pt-4">
               <dt className="font-display text-lg font-semibold text-ink">Total</dt>

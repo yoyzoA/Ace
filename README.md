@@ -160,9 +160,11 @@ delete. **Export** gives a CSV for Excel.
 ### Orders
 
 1. A customer orders on the site. The items are reserved, so stock minus reserved is what's left to sell.
-2. The order appears in **Orders → Pending** with the customer's name, phone, address, items and payment method (**Cash** or **Whish**).
+2. The order appears in **Orders → Pending** with the customer's name, phone, address (or a green **Pickup** label for store pickup, which has no delivery fee), email if they gave one, items and payment method (**Cash** or **Whish**).
 3. Contact the customer with the order panel's WhatsApp or call buttons. For **Whish**, send them the Whish payment details on WhatsApp. The order success page tells them to expect this.
-4. **Mark as delivered** takes the items out of stock. **Cancel** releases the reservation.
+4. For a pickup order, press **Mark ready for pickup** once it's packed and waiting at the shop. The order stays pending and the items stay held. **Not ready yet** takes it back.
+5. **Mark as delivered** (or **Mark as picked up**) takes the items out of stock. **Cancel** releases the reservation.
+6. If order emails are set up (section 10) and the customer gave an email, they're emailed when the order is ready for pickup, delivered, picked up or cancelled. The message after each change says whether the email went.
 
 Limits built in: up to 10 of each product per order online, and a cap on orders per hour from
 one connection (`ORDER_LIMIT_PER_HOUR`). Bigger orders go through phone or WhatsApp.
@@ -322,6 +324,9 @@ First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Upload-only key for photos (below) |
 | `S3_BUCKET`, `S3_REGION`, `PUBLIC_ASSET_BASE` | Optional; default `acecomputerslb.com`, `eu-central-1`, `https://acecomputerslb.com` |
 | `DNS_SERVERS` | Optional; the server falls back to public DNS by itself |
+| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | Optional. Send-only Amazon SES key for order emails (below) |
+| `MAIL_FROM` | Address order emails come from, e.g. `orders@acecomputerslb.com` |
+| `SES_REGION`, `MAIL_REPLY_TO` | Optional; default `eu-central-1` and none (replies go to `MAIL_FROM`) |
 
 **Photo upload key (one-time):** in AWS IAM create a user (e.g. `ace-admin-uploads`) with no console access
 and only this inline policy, then create an access key and enter it in Connection settings:
@@ -334,6 +339,36 @@ and only this inline policy, then create an access key and enter it in Connectio
   ]
 }
 ```
+
+**Order emails (one-time, optional):** emails are sent from the admin app on the shop PC, because that's
+where order changes happen. Until this is done, everything works and simply no emails go out.
+
+1. In the AWS console, switch the region to **Europe (Frankfurt)**. Open **Amazon SES → Identities → Create identity**,
+   choose **Domain**, enter `acecomputerslb.com`, and create it. Add the DNS records it lists wherever the domain's
+   DNS is managed (if that's Route 53, SES offers to add them for you). Wait until the identity shows **Verified**.
+2. In **SES → Account dashboard**, choose **Request production access**. Describe it as order updates to customers
+   who gave their email at checkout. Until AWS approves this, SES only sends to addresses you've verified yourself.
+3. In **IAM → Users**, create a user (e.g. `ace-admin-email`) with no console access and only this inline policy,
+   then create an access key (use case: application running outside AWS):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "*",
+      "Condition": { "StringEquals": { "ses:FromAddress": "orders@acecomputerslb.com" } }
+    }
+  ]
+}
+```
+
+4. In ACE Admin, open **Connection settings → Order emails**, enter the key ID, the secret and
+   `orders@acecomputerslb.com`, and save.
+5. Test it: place a pickup order on the site with your own email, then press **Mark ready for pickup**.
+   The message in the app should say the customer was emailed.
 
 ---
 

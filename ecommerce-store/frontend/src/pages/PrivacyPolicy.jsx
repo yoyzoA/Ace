@@ -22,7 +22,8 @@ const PrivacyPolicy = () => {
           <h2 className="font-display text-xl font-medium text-ink">Information we collect</h2>
           <p>
             When you place an order, we collect the information you provide at checkout: your
-            name, phone number, and delivery location. When you browse the site, we may also
+            name, phone number, delivery location (for delivery orders) and, if you choose to give
+            it, your email address. When you browse the site, we may also
             collect standard analytics data such as pages visited and general device/browser
             information.
           </p>
@@ -31,7 +32,8 @@ const PrivacyPolicy = () => {
           <h2 className="font-display text-xl font-medium text-ink">How we use your information</h2>
           <p>
             We use checkout information to confirm and fulfill your order, and to contact you
-            about it. Analytics data helps us understand how the site is used so we can improve
+            about it. Your email address is only used to send you updates about your order,
+            such as when it is ready for pickup. Analytics data helps us understand how the site is used so we can improve
             it. We do not sell your personal information.
           </p>
         </section>
