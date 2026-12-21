@@ -82,6 +82,33 @@ const test = async () => {
   return failed ? 1 : 0;
 };
 
+// Reads QuickBooks only and saves what it found to qb-items-preview.csv (opens in Excel).
+// Needs no database or GitHub settings, so it's the first thing to try on the QuickBooks PC.
+const tryQuickBooks = async () => {
+  const file = path.join(HERE, 'config.json');
+  let companyFile = '';
+  if (fs.existsSync(file)) {
+    try {
+      companyFile = JSON.parse(fs.readFileSync(file, 'utf8')).companyFile || '';
+    } catch (error) {
+      log('config.json is not valid (' + error.message + '). Using the company file open in QuickBooks instead.');
+    }
+  }
+  log('Reading QuickBooks' + (companyFile ? ' (' + companyFile + ')' : ' (the company file that is open)') + '…');
+  const items = await qb.exportItems(companyFile);
+  const cell = (v) => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+  const rows = [['QuickBooks name', 'Part number', 'Sales price (USD)', 'Quantity on hand', 'Description']]
+    .concat(items.map((i) => [i.fullName, i.sku, i.price, i.qty, i.description]))
+    .map((r) => r.map(cell).join(','));
+  const out = path.join(HERE, 'qb-items-preview.csv');
+  fs.writeFileSync(out, '\ufeff' + rows.join('\r\n') + '\r\n'); // BOM so Excel reads it as UTF-8
+  const inStock = items.filter((i) => i.qty > 0).length;
+  const noPrice = items.filter((i) => !(i.price > 0)).length;
+  log('OK: ' + items.length + ' active inventory items, ' + inStock + ' in stock, ' + noPrice + ' without a sales price.');
+  log('Saved to ' + out + '. Open it in Excel and check a few items against QuickBooks.');
+  return 0;
+};
+
 const run = async () => {
   const cfg = loadConfig();
   const gh = github.client(cfg.github);
@@ -171,13 +198,13 @@ const run = async () => {
   }
 };
 
-module.exports = { test, run };
+module.exports = { test, run, tryQuickBooks };
 
 if (require.main === module) {
   const command = process.argv[2];
-  const main = command === 'test' ? test : command === 'run' ? run : null;
+  const main = command === 'test' ? test : command === 'run' ? run : command === 'try-qb' ? tryQuickBooks : null;
   if (!main) {
-    console.log('Usage: node sync.js test | run');
+    console.log('Usage: node sync.js try-qb | test | run');
     process.exit(2);
   }
   main()

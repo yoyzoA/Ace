@@ -50,6 +50,9 @@ If the QuickBooks PC is off at 10:00, that day is skipped. Nothing runs later, a
 
 ### 3. The QuickBooks PC
 1. Unzip `ace-stock-sync.zip` to `C:\AceSync`. It includes Node.js for Windows 7.
+   To try reading QuickBooks before anything else is set up: open QuickBooks as Admin in single-user mode,
+   double-click **`try-quickbooks.cmd`**, allow access when QuickBooks asks, and check the list that opens in Excel.
+   It changes nothing and needs no settings.
 2. Copy `config.example.json` to `config.json` and open it with Notepad:
    - `companyFile`: full path of the company file (`.QBW`), with every `\` written as `\\`. In QuickBooks: **F2** shows the path under "Location".
    - `mongodbUri`: the connection string from step 2.4.
