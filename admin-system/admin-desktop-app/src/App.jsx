@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BarChart3,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -15,6 +16,7 @@ import {
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
 import Products from './pages/Products';
+import Traffic from './pages/Traffic';
 import Login from './components/Login';
 import CommandPalette from './components/CommandPalette';
 import { ConfirmProvider, ToastProvider } from './components/ui';
@@ -42,7 +44,8 @@ const AppVersion = () => {
 const PAGES = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
-  { id: 'orders', label: 'Orders', icon: ShoppingBag }
+  { id: 'orders', label: 'Orders', icon: ShoppingBag },
+  { id: 'traffic', label: 'Traffic', icon: BarChart3 }
 ];
 
 /* ---------- Theme: system, light or dark, remembered on this computer ---------- */
@@ -250,6 +253,7 @@ function Shell({ onLogout }) {
             {page === 'dashboard' ? <Dashboard {...pageProps} /> : null}
             {page === 'products' ? <Products {...pageProps} /> : null}
             {page === 'orders' ? <Orders {...pageProps} /> : null}
+            {page === 'traffic' ? <Traffic {...pageProps} /> : null}
           </div>
         </main>
       </div>

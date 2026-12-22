@@ -4,6 +4,7 @@ const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const productRoutes = require('./routes/productRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const visitRoutes = require('./routes/visitRoutes');
 const { createRateLimiter } = require('./middleware/rateLimit');
 
 dotenv.config();
@@ -49,11 +50,19 @@ const orderLimiter = createRateLimiter({
   message: 'Too many orders from this device. Please call or WhatsApp us to finish your order.'
 });
 
+// The site's own visit counter. Generous, but stops one address from inflating the numbers.
+const visitLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: Number(process.env.VISIT_LIMIT_PER_HOUR || 300),
+  message: 'Too many requests.'
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
 app.use('/api/products', publicReadCors, productRoutes);
+app.use('/api/visit', visitLimiter, visitRoutes);
 app.use('/api/orders', restrictedCors, (req, res, next) => (req.method === 'POST' ? orderLimiter(req, res, next) : next()), orderRoutes);
 
 // Malformed or oversized JSON: answer plainly instead of with a stack trace.

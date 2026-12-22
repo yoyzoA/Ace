@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, LayoutDashboard, Package, Plus, Search, ShoppingBag } from 'lucide-react';
+import { BarChart3, CornerDownLeft, LayoutDashboard, Package, Plus, Search, ShoppingBag } from 'lucide-react';
 import { useData } from '../store';
 import { productId } from '../api/adminApi';
 import { formatMoney, orderNumber } from '../lib/format';
@@ -28,6 +28,7 @@ export default function CommandPalette({ open, onClose, navigate }) {
       { key: 'go-dashboard', group: 'Go to', label: 'Dashboard', icon: LayoutDashboard, run: () => navigate('dashboard') },
       { key: 'go-products', group: 'Go to', label: 'Products', icon: Package, run: () => navigate('products') },
       { key: 'go-orders', group: 'Go to', label: 'Orders', icon: ShoppingBag, run: () => navigate('orders') },
+      { key: 'go-traffic', group: 'Go to', label: 'Website traffic', icon: BarChart3, run: () => navigate('traffic') },
       { key: 'new-product', group: 'Actions', label: 'Add a product', icon: Plus, run: () => navigate('products', { create: true }) }
     ].filter((a) => !q || a.label.toLowerCase().includes(q));
 
