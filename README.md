@@ -349,7 +349,7 @@ First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 | `JWT_EXPIRES_IN` | Session length, default `8h` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Upload-only key for photos (below) |
 | `S3_BUCKET`, `S3_REGION`, `PUBLIC_ASSET_BASE` | Optional; default `acecomputerslb.com`, `eu-central-1`, `https://acecomputerslb.com` |
-| `DNS_SERVERS` | Optional; the server falls back to public DNS by itself |
+| `DNS_SERVERS` | Optional DNS servers to try first. Without it the server tries this network's DNS, then public DNS, then a secure web lookup (DNS over HTTPS) by itself |
 | `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | Optional. Send-only Amazon SES key for order emails (below) |
 | `MAIL_FROM` | Address order emails come from, e.g. `orders@acecomputerslb.com` |
 | `SES_REGION`, `MAIL_REPLY_TO` | Optional; default `eu-central-1` and none (replies go to `MAIL_FROM`) |
@@ -451,6 +451,7 @@ links work. For one-off edits, use the admin app instead.
 | Site shows 502 / API down | Elastic Beanstalk → Ace-Website-env → Health and Logs. Check `MONGODB_URI` is set in Environment properties (region **Frankfurt**) |
 | Deploy fails "Application Version already exists" | Re-run the workflow from a new commit; each version is named after the commit |
 | `querySrv ETIMEOUT` / `ESERVFAIL` running scripts | Run with `DNS_SERVERS=1.1.1.1,8.8.8.8` |
+| Admin app "couldn't look up the database address" | The network can't find the database by any route, including the secure web lookup. Restart the router, or try a phone hotspot to check it's the network. The server log (**Open log**) lists each lookup it tried |
 | PowerShell: "running scripts is disabled" | Use `npm.cmd` instead of `npm` |
 | Building the installer on your PC fails on winCodeSign | Not needed any more; GitHub builds it. If you must, `signAndEditExecutable: false` is already set |
 | A page link like `/second-hand` gives an error when opened directly | Set the CloudFront 403 → `/index.html` (200) error response (section 11) |
