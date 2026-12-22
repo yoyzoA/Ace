@@ -9,9 +9,9 @@ The online store **acecomputerslb.com** for ACE Computers SARL, a computers and 
 Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Windows desktop app staff use to manage products and orders.
 
 - `ecommerce-store/frontend`: React 18, Vite and Tailwind storefront. Static on S3 bucket `acecomputerslb.com` behind CloudFront `E3A66148P05R1M`.
-- `ecommerce-store/backend`: Express and Mongoose store API on Elastic Beanstalk `Ace-Website-env` (**eu-central-1, Frankfurt**), behind CloudFront `d3gq8urup3ba6k.cloudfront.net`. Public routes: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`.
+- `ecommerce-store/backend`: Express and Mongoose store API on Elastic Beanstalk `Ace-Website-env` (**eu-central-1, Frankfurt**), behind CloudFront `d3gq8urup3ba6k.cloudfront.net`. Public routes: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`, `POST /api/visit` (cookie-less page-view counter).
 - `admin-system/admin-desktop-app`: Electron 29 + React. It spawns `admin-system/admin-backend`, an Express server on 127.0.0.1:4000 that talks to MongoDB Atlas and S3 directly.
-- Database: MongoDB Atlas (`products`, `orders`, `categories`, `brands`).
+- Database: MongoDB Atlas (`products`, `orders`, `categories`, `brands`, `sitevisits`).
 
 ## Who you're working with
 
@@ -54,6 +54,15 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 - Categories (with icons in `frontend/src/data/categoryIcons.js`): Laptops, Computer Components, Monitors & Displays, Gaming, Accessories, Cables & Adapters, Networking, Printers & Supplies, Audio, Security & Surveillance, Storage, Tablets, Gadgets & Electronics, Wearables, Smart Home, Office & Media, Tools & Mobility, Toys. Reuse these and don't add near-duplicates.
 - **The model is duplicated** in `ecommerce-store/backend/models/` and `admin-system/admin-backend/models/`. Change both, plus the admin `productPayload` (`src/api/adminApi.js`) and the admin route `BULK_FIELDS` / create / update handlers.
 
+## Website traffic
+
+- The site counts its own page views: `trackPageView` in `frontend/src/utils/analytics.js` posts `{ path, first, referrer }` as text to `POST /api/visit` (skipped in mock builds and under automation). No cookies or visitor ids; `first` comes from `sessionStorage`.
+- The store API (`controllers/visitController.js`, `utils/visits.js`) adds to daily counters in `sitevisits`: `{ day (Beirut), kind: total|path|source|device, key, count }`. Paths outside the site's pages, and product ids that don't exist, count as `/other`. Bots are skipped by user agent. Rate-limited by `VISIT_LIMIT_PER_HOUR`.
+- New site routes go in `STATIC_PATHS` in `utils/visits.js` too, or they count as `/other`.
+- ACE Admin reads `sitevisits` directly from Atlas (read-only model `admin-backend/models/SiteVisit.js`, keep in step) for its **Traffic** page: admin route `GET /admin/analytics/traffic?range=today|7d|30d|90d` (`services/traffic.js`, days from `lib/shopDays.js`). No traffic data goes through a public route.
+- Google Analytics code exists but stays off unless `VITE_GA_MEASUREMENT_ID` is passed at build (deploy.yml doesn't).
+- PR 19 (Android app) carries the same visit counter files; keep them identical so it merges cleanly.
+
 ## Product content
 
 When asked to write or fix product information:
@@ -94,6 +103,8 @@ When asked to write or fix product information:
 - Bulk catalog changes: `ecommerce-store/backend/scripts/apply_catalog.js` previews by default, and `--apply` writes after backing up. Only apply photo changes after the site with those photos has deployed.
 
 ## Open items (owner to do in AWS/Atlas)
+
+- CloudFront (API): add a `/api/visit` behavior with CachingDisabled + AllViewerExceptHostHeader so the visit counter sees the real browser (README section 10, "Visit counter").
 
 - CloudFront (website): set default root object `index.html`, attach the `spa-clean-urls` viewer-request function, and return `/index.html` with **200** for 403 and 404. Until then every page address answers Google with an error code and the site isn't indexed. Steps: `ecommerce-store/deployment/google-search.md`. Also attach a security-headers policy.
 - Google Search Console (DNS-verified domain property, submit `sitemap.xml`) and the Google Business Profile website link. Same guide.

@@ -1,6 +1,7 @@
 const express = require('express');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { buildTraffic } = require('../services/traffic');
 const router = express.Router();
 
 const formatDate = (date) => date.toISOString().slice(0, 10);
@@ -159,6 +160,16 @@ router.get('/summary', async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to load analytics.' });
+  }
+});
+
+// Website visits next to orders and sales. range: today, 7d, 30d (default) or 90d.
+router.get('/traffic', async (req, res) => {
+  try {
+    res.json(await buildTraffic(String(req.query.range || '')));
+  } catch (error) {
+    console.error('Traffic page failed', error.message);
+    res.status(500).json({ message: 'Failed to load website traffic.' });
   }
 });
 

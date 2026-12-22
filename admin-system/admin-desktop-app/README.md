@@ -16,6 +16,10 @@ It starts its own admin server (`../admin-backend`) in the background.
 - **Orders**: pending / all / completed / cancelled tabs, search by number, customer, phone or
   product, date range, and orders waiting 2+ days flagged. The order panel has WhatsApp, call and
   copy buttons, a copyable order summary, and Mark as delivered / Cancel.
+- **Traffic**: website visits for today, 7, 30 or 90 days, compared with the days before: visits by
+  day with order days marked, where visitors came from, most viewed pages and products (with units
+  delivered), devices, and how far shoppers get (product page, cart, checkout, order). Read from the
+  site's own visit counter (`sitevisits` in Atlas); details in the main README, section 4.
 - **Everywhere**: quick search with Ctrl+K, `/` to search products, light/dark theme, and a layout
   that adapts down to a narrow window.
 

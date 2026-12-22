@@ -60,7 +60,7 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
                      │                                                 uploads/products/*)
                      ▼
    API calls ──► d3gq8urup3ba6k.cloudfront.net ──► Elastic Beanstalk "Ace-Website-env" (Frankfurt)
-                                                    Store API: products, orders
+                                                    Store API: products, orders, visit counter
                                                           │
                                                           ▼
                                                    MongoDB Atlas  ◄──── ACE Admin (on the shop PC)
@@ -69,9 +69,9 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
 ```
 
 - **Website** (`ecommerce-store/frontend`): React, Vite and Tailwind. Built to static files and served from S3 through CloudFront.
-- **Store API** (`ecommerce-store/backend`): Express and Mongoose on Elastic Beanstalk, eu-central-1. Its only public routes are listing products, getting one product, and placing an order.
+- **Store API** (`ecommerce-store/backend`): Express and Mongoose on Elastic Beanstalk, eu-central-1. Its only public routes are listing products, getting one product, placing an order, and counting a page view (`POST /api/visit`, for the Traffic page).
 - **Admin app** (`admin-system/admin-desktop-app`): Electron and React, Windows. It starts its own **admin server** (`admin-system/admin-backend`) on the same PC. That server talks to MongoDB directly and uploads photos to S3. It never runs on the internet.
-- **Database**: MongoDB Atlas, with `products`, `orders`, `categories` and `brands`.
+- **Database**: MongoDB Atlas, with `products`, `orders`, `categories`, `brands` and `sitevisits` (daily visit counts).
 
 ---
 
@@ -168,6 +168,28 @@ delete. **Export** gives a CSV for Excel.
 
 Limits built in: up to 10 of each product per order online, and a cap on orders per hour from
 one connection (`ORDER_LIMIT_PER_HOUR`). Bigger orders go through phone or WhatsApp.
+
+### Website traffic
+
+**Traffic** in the sidebar (or Ctrl+K → Website traffic) shows how many people visit the site, next to
+orders and sales for the same days. Pick **Today**, **7 days**, **30 days** or **90 days**:
+
+- **Visits**, **pages viewed**, **orders placed** and **visits that ordered** (orders ÷ visits), each compared with the same number of days before.
+- **Visits by day**, with a mark on days that had orders. Point at a bar to see that day's numbers.
+- **Where visitors came from** (Google, Instagram, Facebook, WhatsApp, TikTok, direct, other sites), **most viewed pages**, **devices** (phone, computer, tablet).
+- **Most viewed products**, with how many of each were delivered in the same days. Click one to edit it.
+- **How far shoppers get**: visits, product pages, cart, checkout, orders.
+
+The website counts visits itself (`POST /api/visit` on the store API, saved per day in `sitevisits`). There
+are no cookies and nothing that identifies a visitor: only which page, the day (Beirut time), where the
+first page of a visit came from, and the kind of device. A visit is one browser tab session. Search
+engines, link previews and the build's own prerender step aren't counted. Ad blockers can stop some page
+views from being counted, so treat the numbers as a close guide, not an exact count. Counting starts
+when this update is live on the site, so earlier days show no visits.
+
+For the device type and the bot filter to work, the API's CloudFront needs one extra behavior
+(one-time, see [section 10](#10-settings-and-secrets), "Visit counter"). Without it, visits are still
+counted but every visit shows as a computer.
 
 ---
 
@@ -313,6 +335,7 @@ First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 | `CORS_ORIGIN` | Sites allowed to call the API, comma-separated, e.g. `https://acecomputerslb.com` |
 | `TRUST_PROXY` | Number of proxies in front of the API (default `2`: CloudFront + load balancer), so rate limits see the real visitor |
 | `ORDER_LIMIT_PER_HOUR` | Max orders per hour from one connection (default `20`) |
+| `VISIT_LIMIT_PER_HOUR` | Max page views counted per hour from one connection (default `300`), so one address can't inflate the Traffic page |
 | `DNS_SERVERS` | Optional, e.g. `1.1.1.1,8.8.8.8` if the database address can't be looked up |
 | `PORT` | Set by Elastic Beanstalk |
 
@@ -342,6 +365,18 @@ and only this inline policy, then create an access key and enter it in Connectio
   ]
 }
 ```
+
+**Visit counter (one-time, recommended):** the API's CloudFront normally doesn't pass on which browser a
+visitor uses, so the Traffic page can't tell phones from computers or leave search engines out. Add a
+behavior that passes it on for the counter only:
+
+1. AWS console → **CloudFront** → the distribution whose domain is `d3gq8urup3ba6k.cloudfront.net` → **Behaviors** → **Create behavior**.
+2. Path pattern: `/api/visit`. Origin: the Elastic Beanstalk origin (the same one the default behavior uses).
+3. Viewer protocol policy: **Redirect HTTP to HTTPS**. Allowed HTTP methods: **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE**.
+4. Cache policy: **CachingDisabled**. Origin request policy: **AllViewerExceptHostHeader**. Save.
+
+Success looks like: a few minutes after you open the website on your phone, ACE Admin → Traffic → Today
+shows a visit under **Devices → Phone**.
 
 **Order emails (one-time, optional):** emails are sent from the admin app on the shop PC, because that's
 where order changes happen. Until this is done, everything works and simply no emails go out.

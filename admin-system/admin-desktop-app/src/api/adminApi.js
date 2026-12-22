@@ -283,6 +283,13 @@ export const getAnalyticsSummary = async () => {
   return response.data;
 };
 
+// Website visits next to orders and sales. range: 'today', '7d', '30d' or '90d'.
+export const getTraffic = async (range = '30d') => {
+  if (MOCK_MODE) return (await useMock()).getTraffic(range);
+  const response = await client.get('/admin/analytics/traffic', { params: { range } });
+  return response.data;
+};
+
 /* ---------- Photo uploads ---------- */
 
 export const getUploadStatus = async () => {
