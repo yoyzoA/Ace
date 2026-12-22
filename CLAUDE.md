@@ -95,7 +95,7 @@ When asked to write or fix product information:
 
 ## Known gotchas
 
-- The owner's network sometimes fails `mongodb+srv` DNS lookups (`querySrv ETIMEOUT`/`ESERVFAIL`). Scripts accept `DNS_SERVERS=1.1.1.1,8.8.8.8`; the admin server falls back to public DNS by itself.
+- The owner's network sometimes fails `mongodb+srv` DNS lookups (`querySrv ETIMEOUT`/`ESERVFAIL`). Scripts accept `DNS_SERVERS=1.1.1.1,8.8.8.8`; the admin server (`admin-backend/lib/mongoAddress.js`) tries the network's DNS, then public DNS, then DNS over HTTPS (Cloudflare, Google), each time-limited; over HTTPS it rewrites the link to a standard `mongodb://` link with the servers filled in.
 - Admin app "Can't reach the admin server" usually means Atlas Network Access doesn't allow the PC's current IP. The app now shows the actual reason.
 - AWS resources are in **Frankfurt (eu-central-1)**. The console often opens in N. Virginia and shows "no environments".
 - The Elastic Beanstalk security group allows only the CloudFront origin-facing prefix list. Changing EB configuration can reset it.

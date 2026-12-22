@@ -36,7 +36,7 @@ const explainBackendFailure = (log) => {
     return 'The database rejected the username or password in the database link. Open Settings and paste the correct database connection string.';
   }
   if (/querySrv|queryTxt|ENOTFOUND|ESERVFAIL|ETIMEOUT/i.test(log)) {
-    return "The app couldn't look up the database address. Check that you're online, then try again.";
+    return "The app couldn't look up the database address on this network, even through the backup lookups. Check that you're online. If it keeps happening, restart the router or try another connection, such as a phone hotspot.";
   }
   if (/MONGODB_URI|JWT_SECRET|ADMIN_EMAIL|ADMIN_PASSWORD/.test(log)) {
     return 'Some settings are missing. Open Settings and fill them in.';
