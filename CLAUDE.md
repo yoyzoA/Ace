@@ -57,6 +57,13 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 - Categories (with icons in `frontend/src/data/categoryIcons.js`): Laptops, Computer Components, Monitors & Displays, Gaming, Accessories, Cables & Adapters, Networking, Printers & Supplies, Audio, Security & Surveillance, Storage, Tablets, Gadgets & Electronics, Wearables, Smart Home, Office & Media, Tools & Mobility, Toys. Reuse these and don't add near-duplicates.
 - **The model is duplicated** in `ecommerce-store/backend/models/` and `admin-system/admin-backend/models/`. Change both, plus the admin `productPayload` (`src/api/adminApi.js`) and the admin route `BULK_FIELDS` / create / update handlers.
 
+## ACE points
+
+- Points belong to a customer's phone number (no accounts). `phoneKey()` in `admin-backend/lib/points.js` turns any way of typing a Lebanese number into one key (`961` + national number). Rules there: 1 point per $1 of items paid, 100 points = $1 off, from 500, expire 12 months after the last completed order. The site explains them from `points` in `frontend/src/data/siteConfig.js`; keep the two in step.
+- The website never shows or spends points: checkout only sends `usePoints`, saved as `order.pointsRequested`. Staff apply them in ACE Admin after confirming it's the customer (`PATCH /admin/orders/:id/points`), which sets `pointsUsed`, `pointsDiscount` and lowers `total`, and holds the points (`PointsAccount.held`).
+- On Completed / Cancelled, `settleOrderPoints` (`admin-backend/services/points.js`) runs once per order (`order.pointsCounted`): spend + earn, or give back. **Count past orders** on the Customers & points page counts any Completed order not counted yet.
+- Collections `pointsaccounts` and `pointsentries` are ACE Admin only. Order points fields are in both Order models.
+
 ## Website traffic
 
 - The site counts its own page views: `trackPageView` in `frontend/src/utils/analytics.js` posts `{ path, first, referrer }` as text to `POST /api/visit` (skipped in mock builds and under automation). No cookies or visitor ids; `first` comes from `sessionStorage`.

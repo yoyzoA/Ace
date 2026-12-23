@@ -175,6 +175,26 @@ delete. **Export** gives a CSV for Excel.
 Limits built in: up to 10 of each product per order online, and a cap on orders per hour from
 one connection (`ORDER_LIMIT_PER_HOUR`). Bigger orders go through phone or WhatsApp.
 
+### ACE points
+
+Customers earn points on their orders and spend them as a discount. There are no customer
+accounts: points belong to the phone number they order with.
+
+- **Earning:** 1 point per $1 spent on items (not the delivery fee), given when you mark the
+  order delivered or picked up. Cancelled orders earn nothing.
+- **Spending:** 100 points = $1 off, from 500 points. A customer who ticks **Use my points** at
+  checkout shows a highlighted **ACE points** box on the order. Confirm on the phone or WhatsApp
+  that it's really them, then press **Use … points**. The total goes down and the points are held
+  until the order is completed (then they're used) or cancelled (then they go back).
+- **Expiry:** points expire 12 months after the customer's last completed order.
+- **Customers & points** page: search a phone number or name, see the balance and history, and
+  add or remove points with a reason. **Free stuck points** (under the held number) lets go of
+  held points that no pending order is using, for example if ACE Admin closed mid-press. The first time, press **Count past orders** to give points
+  for orders completed before the program started. It never counts an order twice.
+
+The rules are in `admin-system/admin-backend/lib/points.js`; the website explains them from
+`points` in `ecommerce-store/frontend/src/data/siteConfig.js`. Change both together.
+
 ### Website traffic
 
 **Traffic** in the sidebar (or Ctrl+K → Website traffic) shows how many people visit the site, next to

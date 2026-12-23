@@ -277,6 +277,56 @@ export const setOrderReady = async (id, ready) => {
   return response.data;
 };
 
+/* ---------- ACE points ---------- */
+
+// The customer's points for one order: what they have and what using them would take off.
+export const getOrderPoints = async (id) => {
+  if (MOCK_MODE) return (await useMock()).getOrderPoints(id);
+  const response = await client.get(`/admin/orders/${id}/points`);
+  return response.data;
+};
+
+// Use the customer's points on a pending order (use = true), or take them off again.
+export const setOrderPoints = async (id, use) => {
+  if (MOCK_MODE) return (await useMock()).setOrderPoints(id, use);
+  const response = await client.patch(`/admin/orders/${id}/points`, { use });
+  return response.data;
+};
+
+// Customers & points page: balances (search by phone or name), totals, past orders to count.
+export const getPointsAccounts = async (search = '') => {
+  if (MOCK_MODE) return (await useMock()).getPointsAccounts(search);
+  const response = await client.get('/admin/points', { params: search ? { search } : {} });
+  return response.data;
+};
+
+export const getPointsAccount = async (phone) => {
+  if (MOCK_MODE) return (await useMock()).getPointsAccount(phone);
+  const response = await client.get(`/admin/points/${encodeURIComponent(phone)}`);
+  return response.data;
+};
+
+// Add (positive) or remove (negative) points by hand, with a reason.
+export const adjustPoints = async (phone, points, note) => {
+  if (MOCK_MODE) return (await useMock()).adjustPoints(phone, points, note);
+  const response = await client.post(`/admin/points/${encodeURIComponent(phone)}/adjust`, { points, note });
+  return response.data;
+};
+
+// Free points held with no pending order using them.
+export const freeStuckPoints = async (phone) => {
+  if (MOCK_MODE) return (await useMock()).freeStuckPoints(phone);
+  const response = await client.post(`/admin/points/${encodeURIComponent(phone)}/free-held`, {});
+  return response.data;
+};
+
+// Give points for orders completed before the points program. Safe to run again.
+export const countPastOrders = async () => {
+  if (MOCK_MODE) return (await useMock()).countPastOrders();
+  const response = await client.post('/admin/points/count-past-orders', {}, { timeout: 120000 });
+  return response.data;
+};
+
 export const getAnalyticsSummary = async () => {
   if (MOCK_MODE) return (await useMock()).getSummary();
   const response = await client.get('/admin/analytics/summary');
