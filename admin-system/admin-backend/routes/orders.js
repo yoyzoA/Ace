@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const { sendOrderEmail } = require('../services/orderEmails');
+const { pointsOptionForOrder, usePointsOnOrder, removePointsFromOrder, settleOrderPoints } = require('../services/points');
 const router = express.Router();
 
 const createHttpError = (status, message) => {
@@ -29,9 +30,10 @@ const normalizeStatus = (value) => {
 };
 
 // The order as the admin app expects it, plus what happened with the customer email.
-const withEmailStatus = (order, emailStatus) => ({
+const withEmailStatus = (order, emailStatus, extra = {}) => ({
   ...(typeof order.toJSON === 'function' ? order.toJSON() : order),
-  emailStatus
+  emailStatus,
+  ...extra
 });
 
 const isTransactionError = (error) => {
@@ -207,11 +209,55 @@ router.patch('/:id/status', async (req, res) => {
       order = await updateOrderWithoutTransaction(id, nextStatus);
     }
 
+    // Points: earned and spent on Completed, given back on Cancelled. A failure here never
+    // undoes the order change; the Customers & points page counts any order left over.
+    let pointsStatus;
+    try {
+      pointsStatus = { ok: true, ...(await settleOrderPoints(order)) };
+      if (pointsStatus.counted) order = (await Order.findById(order._id)) || order;
+    } catch (error) {
+      console.error('Points not counted for order', String(order._id), error?.message);
+      pointsStatus = { ok: false, message: "The order was updated, but its points weren't counted yet. Use Count past orders on the Customers & points page." };
+    }
+
     const emailStatus = await sendOrderEmail(order, nextStatus);
-    return res.json(withEmailStatus(order, emailStatus));
+    return res.json(withEmailStatus(order, emailStatus, { pointsStatus }));
   } catch (error) {
     const status = error.status || 500;
     return res.status(status).json({ message: error.message || 'Failed to update order.' });
+  }
+});
+
+// The customer's points for this order: what they have, and what using them would take off.
+router.get('/:id/points', async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ message: 'Invalid order id.' });
+  }
+  try {
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Order not found.' });
+    return res.json(await pointsOptionForOrder(order));
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to load points.' });
+  }
+});
+
+// Use the customer's points on a pending order (after confirming it's really them), or take
+// them off again. The points stay held until the order is completed or cancelled.
+router.patch('/:id/points', async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ message: 'Invalid order id.' });
+  }
+  if (typeof req.body?.use !== 'boolean') {
+    return res.status(400).json({ message: 'Say whether to use points (true or false).' });
+  }
+  try {
+    const order = req.body.use ? await usePointsOnOrder(id) : await removePointsFromOrder(id);
+    return res.json(order);
+  } catch (error) {
+    return res.status(error.status || 500).json({ message: error.status ? error.message : 'Failed to update points.' });
   }
 });
 

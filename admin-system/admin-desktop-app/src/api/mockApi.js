@@ -255,3 +255,127 @@ export const getTraffic = async (range = '30d') => {
     }
   };
 };
+
+/* ---------- Sample ACE points for the Customers & points page preview ---------- */
+
+const POINTS_RULES = { pointsPerDollar: 1, pointsPerDollarOff: 100, minToSpend: 500, expiryMonths: 12 };
+const pointsKey = (phone) => {
+  const digits = String(phone || '').replace(/\D/g, '').replace(/^00/, '');
+  return digits.startsWith('961') ? `961${digits.slice(3).replace(/^0+/, '')}` : `961${digits.replace(/^0+/, '')}`;
+};
+const inMonths = (date, months) => {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() + months);
+  return d.toISOString();
+};
+let pointsAccounts = null;
+let pointsEntries = [];
+const ensurePoints = () => {
+  if (pointsAccounts) return;
+  pointsAccounts = new Map();
+  orders
+    .filter((o) => o.status === 'Completed')
+    .forEach((o) => {
+      const phone = pointsKey(o.customer?.phone);
+      const earned = Math.floor(o.subtotal || 0);
+      const account = pointsAccounts.get(phone) || { phone, displayPhone: o.customer?.phone, name: o.customer?.name, balance: 0, held: 0, lastEarnedAt: null };
+      account.balance += earned;
+      account.lastEarnedAt = o.completedAt || o.createdAt;
+      pointsAccounts.set(phone, account);
+      pointsEntries.push({ phone, kind: 'past-order', points: earned, orderId: o._id, createdAt: o.completedAt || o.createdAt });
+    });
+};
+const describePoints = (a) => {
+  const free = Math.max(a.balance - a.held, 0);
+  return { ...a, free, worth: free / 100, expiresAt: a.lastEarnedAt ? inMonths(a.lastEarnedAt, 12) : null };
+};
+
+export const getPointsAccounts = async (search = '') => {
+  await wait();
+  ensurePoints();
+  const q = String(search).trim().toLowerCase();
+  const list = [...pointsAccounts.values()]
+    .filter((a) => !q || a.phone.includes(q.replace(/\D/g, '') || '~') || (a.name || '').toLowerCase().includes(q))
+    .sort((a, b) => b.balance - a.balance);
+  return {
+    rules: POINTS_RULES,
+    customers: pointsAccounts.size,
+    pointsOut: [...pointsAccounts.values()].reduce((s, a) => s + a.balance, 0),
+    pastOrdersToCount: 0,
+    accounts: list.map(describePoints)
+  };
+};
+
+export const getPointsAccount = async (phone) => {
+  await wait(150);
+  ensurePoints();
+  const key = pointsKey(phone);
+  const account = pointsAccounts.get(key) || { phone: key, displayPhone: phone, name: '', balance: 0, held: 0, lastEarnedAt: null };
+  return {
+    rules: POINTS_RULES,
+    account: describePoints(account),
+    entries: pointsEntries.filter((e) => e.phone === key).slice().reverse()
+  };
+};
+
+export const adjustPoints = async (phone, points, note) => {
+  await wait();
+  ensurePoints();
+  const key = pointsKey(phone);
+  const account = pointsAccounts.get(key) || { phone: key, displayPhone: phone, name: '', balance: 0, held: 0, lastEarnedAt: null };
+  account.balance = Math.max(account.balance + Number(points), 0);
+  if (points > 0) account.lastEarnedAt = new Date().toISOString();
+  pointsAccounts.set(key, account);
+  pointsEntries.push({ phone: key, kind: 'adjust', points: Number(points), note, createdAt: new Date().toISOString() });
+  return getPointsAccount(phone);
+};
+
+export const countPastOrders = async () => {
+  await wait();
+  ensurePoints();
+  return { counted: 0, points: 0 };
+};
+
+export const getOrderPoints = async (id) => {
+  await wait(150);
+  ensurePoints();
+  const order = orders.find((o) => o._id === id);
+  const account = pointsAccounts.get(pointsKey(order?.customer?.phone));
+  const free = account ? Math.max(account.balance - account.held, 0) : 0;
+  const points = order?.pointsUsed > 0 ? order.pointsUsed : free >= 500 ? Math.min(Math.floor(free / 100), Math.floor(order?.subtotal || 0)) * 100 : 0;
+  return {
+    phone: pointsKey(order?.customer?.phone),
+    account: account ? describePoints(account) : null,
+    requested: Boolean(order?.pointsRequested),
+    used: order?.pointsUsed || 0,
+    discount: order?.pointsDiscount || 0,
+    canUse: order?.status === 'Pending' && !(order?.pointsUsed > 0) && points > 0,
+    pointsToUse: points,
+    discountToUse: points / 100,
+    minToSpend: 500
+  };
+};
+
+export const setOrderPoints = async (id, use) => {
+  const option = await getOrderPoints(id);
+  orders = orders.map((o) => {
+    if (o._id !== id) return o;
+    const points = use ? option.pointsToUse : 0;
+    const discount = points / 100;
+    return { ...o, pointsUsed: points, pointsDiscount: discount, total: o.subtotal - discount + (o.deliveryFee || 0) };
+  });
+  return clone(orders.find((o) => o._id === id));
+};
+
+export const freeStuckPoints = async (phone) => {
+  await wait();
+  ensurePoints();
+  const key = pointsKey(phone);
+  const account = pointsAccounts.get(key);
+  const inUse = orders
+    .filter((o) => o.status === 'Pending' && o.pointsUsed > 0 && pointsKey(o.customer?.phone) === key)
+    .reduce((s, o) => s + o.pointsUsed, 0);
+  const freed = account ? Math.max(account.held - inUse, 0) : 0;
+  if (account) account.held = Math.min(account.held, inUse);
+  return { freed, ...(await getPointsAccount(phone)) };
+};

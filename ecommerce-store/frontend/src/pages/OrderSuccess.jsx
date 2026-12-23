@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Check, MapPin, Phone, Smartphone } from 'lucide-react';
+import { Check, Gift, MapPin, Phone, Smartphone } from 'lucide-react';
 import { WhatsAppIcon } from '../components/BrandIcons';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { siteConfig } from '../data/siteConfig';
@@ -30,6 +30,8 @@ const OrderSuccess = () => {
   const [params] = useSearchParams();
   const whish = params.get('pay') === 'whish';
   const pickup = params.get('pickup') === '1';
+  const wantsPoints = params.get('points') === '1';
+  const earn = Math.max(0, Math.min(Number.parseInt(params.get('earn') || '0', 10) || 0, 1000000));
   const steps = stepsFor(whish, pickup);
   const shortNumber = `#${String(id || '').slice(-6).toUpperCase()}`;
   const whishMessage = `Hello ACE, I placed order ${shortNumber} on the website and want to pay with Whish.`;
@@ -94,6 +96,21 @@ const OrderSuccess = () => {
             >
               Get directions
             </a>
+          </div>
+        ) : null}
+
+        {wantsPoints || earn > 0 ? (
+          <div className="flex gap-4 rounded-2xl border border-line p-5">
+            <Gift className="h-6 w-6 shrink-0 text-accent" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-1 text-sm text-muted">
+              <p className="font-semibold text-ink">ACE points</p>
+              {wantsPoints ? (
+                <p>When we call to confirm, we&apos;ll check your points and take them off your total.</p>
+              ) : null}
+              {earn > 0 ? (
+                <p>You&apos;ll earn about {earn} points once this order is delivered or picked up.</p>
+              ) : null}
+            </div>
           </div>
         ) : null}
 

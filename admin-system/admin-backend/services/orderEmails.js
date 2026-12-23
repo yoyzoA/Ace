@@ -48,6 +48,7 @@ const buildOrderEmail = (order, event) => {
         `Your order ${number} is ready. You can pick it up at our store on ${STORE.address}.`,
         '',
         ...itemLines(order),
+        ...(order.pointsDiscount > 0 ? [`Points used: ${order.pointsUsed} (-${money(order.pointsDiscount)})`] : []),
         `Total: ${money(order.total)} (${payment})`,
         '',
         'Please bring your order number with you.',
@@ -67,6 +68,9 @@ const buildOrderEmail = (order, event) => {
         isPickup(order)
           ? `Thanks for picking up your order ${number}. We hope you enjoy it.`
           : `Your order ${number} has been delivered. We hope you enjoy it.`,
+        ...(order.pointsEarned > 0
+          ? ['', `You earned ${order.pointsEarned} ACE points with this order. Every 100 points takes $1 off a future order.`]
+          : []),
         ...footer
       ].join('\n')
     };

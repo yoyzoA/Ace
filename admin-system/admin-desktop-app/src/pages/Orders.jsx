@@ -5,6 +5,7 @@ import {
   Clock,
   Mail,
   Download,
+  Gift,
   MapPin,
   MessageCircle,
   Phone,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Drawer, EmptyState, ErrorBanner, Skeleton, StatusBadge, Thumb, useConfirm, useToast } from '../components/ui';
 import { useData } from '../store';
-import { getErrorMessage, productId, setOrderReady, updateOrderStatus } from '../api/adminApi';
+import { getErrorMessage, getOrderPoints, productId, setOrderPoints, setOrderReady, updateOrderStatus } from '../api/adminApi';
 import { formatDate, formatMoney, openExternal, orderNumber, phoneDigits, timeAgo } from '../lib/format';
 import { downloadCsv, today } from '../lib/csv';
 
@@ -75,6 +76,7 @@ const orderSummaryText = (order) =>
     `ACE Computers order ${orderNumber(order)}`,
     ...(order.items || []).map((i) => `• ${i.quantity} × ${i.name} — ${formatMoney(i.price * i.quantity)}`),
     isPickup(order) ? 'Pickup at the store: no delivery fee' : `Delivery: ${formatMoney(order.deliveryFee)}`,
+    ...(order.pointsDiscount > 0 ? [`ACE points: ${order.pointsUsed} points, −${formatMoney(order.pointsDiscount)}`] : []),
     `Total: ${formatMoney(order.total)} (${paymentLabel(order).toLowerCase()})`,
     isPickup(order)
       ? `Pickup by: ${order.customer?.name || ''}`
@@ -99,7 +101,102 @@ const copy = async (text) => {
   }
 };
 
-function OrderPanel({ order, onClose, onStatus, onReady, busy }) {
+// ACE points on one order: whether the customer asked to use them, what they have, and the
+// button to use them (after confirming on the phone or WhatsApp that it's really them).
+function PointsBox({ order, onChange }) {
+  const toast = useToast();
+  const id = productId(order);
+  const [info, setInfo] = useState(null);
+  const [failed, setFailed] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setInfo(null);
+    setFailed('');
+    getOrderPoints(id)
+      .then((data) => active && setInfo(data))
+      .catch((error) => active && setFailed(getErrorMessage(error)));
+    return () => {
+      active = false;
+    };
+  }, [id, order.pointsUsed, order.status]);
+
+  const change = async (use) => {
+    setSaving(true);
+    try {
+      const updated = await setOrderPoints(id, use);
+      onChange(updated);
+      toast(use ? `Took ${formatMoney(updated.pointsDiscount)} off with points.` : 'Points taken off this order.');
+    } catch (error) {
+      toast({ tone: 'error', message: getErrorMessage(error) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pending = order.status === 'Pending';
+  const free = info?.account?.free || 0;
+
+  return (
+    <section className={`rounded-xl border p-4 ${order.pointsRequested && pending && !order.pointsUsed ? 'border-accent bg-accent/5' : 'border-line'}`}>
+      <p className="eyebrow flex items-center gap-1.5">
+        <Gift className="h-3.5 w-3.5" /> ACE points
+      </p>
+      <div className="mt-2 space-y-2 text-sm">
+        {order.pointsRequested && pending && !order.pointsUsed ? (
+          <p className="font-semibold text-ink">The customer asked to use their points. Confirm it’s really them before you use them.</p>
+        ) : null}
+        {order.pointsUsed > 0 ? (
+          <p className="text-ink">
+            Uses <span className="font-semibold">{order.pointsUsed} points</span> ({formatMoney(order.pointsDiscount)} off).
+            {pending ? ' They’re held until the order is completed or cancelled.' : ''}
+          </p>
+        ) : null}
+        {order.status === 'Completed' && order.pointsCounted ? (
+          <p className="text-muted">Earned <span className="font-semibold text-ink">{order.pointsEarned || 0} points</span>.</p>
+        ) : null}
+        {order.status === 'Completed' && !order.pointsCounted ? (
+          <p className="text-muted">Points not counted yet. Use Count past orders on the Customers &amp; points page.</p>
+        ) : null}
+        {pending ? (
+          failed ? (
+            <p className="text-danger">{failed}</p>
+          ) : !info ? (
+            <Skeleton className="h-5 w-48" />
+          ) : (
+            <>
+              <p className="text-muted">
+                {info.account ? (
+                  <>
+                    This number has <span className="font-semibold text-ink">{free} points</span> free to use ({formatMoney(free / 100)}).
+                  </>
+                ) : (
+                  'This number has no points yet.'
+                )}
+                {!order.pointsUsed && info.account && !info.canUse ? ` They need ${info.minToSpend} to spend them.` : ''}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {info.canUse ? (
+                  <button type="button" className="btn-secondary" onClick={() => change(true)} disabled={saving}>
+                    {saving ? 'Saving…' : `Use ${info.pointsToUse} points (${formatMoney(info.discountToUse)} off)`}
+                  </button>
+                ) : null}
+                {order.pointsUsed > 0 ? (
+                  <button type="button" className="btn-ghost" onClick={() => change(false)} disabled={saving}>
+                    {saving ? 'Saving…' : 'Take points off'}
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function OrderPanel({ order, onClose, onStatus, onReady, onPoints, busy }) {
   const toast = useToast();
   if (!order) return null;
   const phone = order.customer?.phone;
@@ -238,6 +335,12 @@ function OrderPanel({ order, onClose, onStatus, onReady, busy }) {
               <dt>{isPickup(order) ? 'Pickup' : 'Delivery'}</dt>
               <dd className="tabular">{isPickup(order) ? 'Free' : formatMoney(order.deliveryFee)}</dd>
             </div>
+            {order.pointsDiscount > 0 ? (
+              <div className="flex justify-between text-muted">
+                <dt>Points ({order.pointsUsed})</dt>
+                <dd className="tabular">−{formatMoney(order.pointsDiscount)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between text-base font-semibold text-ink">
               <dt>Total</dt>
               <dd className="tabular">{formatMoney(order.total)}</dd>
@@ -245,6 +348,8 @@ function OrderPanel({ order, onClose, onStatus, onReady, busy }) {
             <p className="pt-1 text-xs text-muted">Payment: <span className="font-semibold text-ink">{paymentLabel(order)}</span></p>
           </dl>
         </section>
+
+        <PointsBox order={order} onChange={onPoints} />
 
         {order.status === 'Pending' ? (
           <p className="text-xs text-muted">
@@ -335,11 +440,16 @@ export default function Orders({ intent, clearIntent }) {
       toast(
         withEmailNote(
           status === 'Completed'
-            ? `Order ${orderNumber(order)} marked as ${isPickup(order) ? 'picked up' : 'delivered'}.`
+            ? `Order ${orderNumber(order)} marked as ${isPickup(order) ? 'picked up' : 'delivered'}.${
+                updated?.pointsStatus?.earned ? ` The customer earned ${updated.pointsStatus.earned} points.` : ''
+              }`
             : `Order ${orderNumber(order)} cancelled.`,
           updated?.emailStatus
         )
       );
+      if (updated?.pointsStatus && updated.pointsStatus.ok === false) {
+        toast({ tone: 'error', message: updated.pointsStatus.message });
+      }
       // Stock and sales figures changed: refresh them in the background.
       if (products.data) loadProducts();
       loadSummary();
@@ -380,6 +490,9 @@ export default function Orders({ intent, clearIntent }) {
       { label: 'Items', value: (o) => (o.items || []).map((i) => `${i.quantity} x ${i.name}`).join('; ') },
       { label: 'Subtotal', value: (o) => o.subtotal },
       { label: 'Delivery', value: (o) => o.deliveryFee },
+      { label: 'Points used', value: (o) => o.pointsUsed || 0 },
+      { label: 'Points discount', value: (o) => o.pointsDiscount || 0 },
+      { label: 'Points earned', value: (o) => o.pointsEarned || 0 },
       { label: 'Total', value: (o) => o.total },
       { label: 'Payment', value: (o) => paymentLabel(o) },
       { label: 'Delivered or picked up', value: (o) => (o.completedAt ? new Date(o.completedAt).toLocaleString('en-GB') : '') }
@@ -543,7 +656,7 @@ export default function Orders({ intent, clearIntent }) {
         </>
       ) : null}
 
-      <OrderPanel order={openOrder} onClose={() => setOpenId(null)} onStatus={changeStatus} onReady={changeReady} busy={busy} />
+      <OrderPanel order={openOrder} onClose={() => setOpenId(null)} onStatus={changeStatus} onReady={changeReady} onPoints={replaceOrder} busy={busy} />
     </div>
   );
 }
