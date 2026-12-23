@@ -3,12 +3,16 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 const { notifyNewOrder } = require('../services/push');
 
-const DELIVERY_FEE = 5;
+// How the order reaches the customer, and what each way costs. The server decides the fee:
+// whatever the website shows, an order is charged from this table only.
+const DELIVERY_FEES = { delivery: 5, pickup: 0 };
+const DELIVERY_METHODS = Object.keys(DELIVERY_FEES);
 // Limits that stop fake or abusive orders without getting in a real customer's way.
 const MAX_LINES = 20; // different products in one order
 const MAX_QUANTITY = 10; // units of one product
 const MAX_PENDING_PER_PHONE = 3; // undelivered orders for one phone number
-const MAX_LENGTH = { name: 80, phone: 30, location: 300 };
+const MAX_LENGTH = { name: 80, phone: 30, location: 300, email: 120 };
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // How the customer will pay: cash (on delivery or pickup) or Whish.
 const PAYMENT_METHODS = ['COD', 'WHISH'];
 
@@ -173,7 +177,8 @@ const createOrderWithTransaction = async (payload) => {
         (sum, item) => sum + item.price * item.quantity,
         0
       );
-      const total = subtotal + DELIVERY_FEE;
+      const deliveryFee = DELIVERY_FEES[payload.deliveryMethod];
+      const total = subtotal + deliveryFee;
 
       const order = await Order.create(
         [
@@ -181,7 +186,8 @@ const createOrderWithTransaction = async (payload) => {
             customer: payload.customer,
             items: orderItems,
             subtotal,
-            deliveryFee: DELIVERY_FEE,
+            deliveryMethod: payload.deliveryMethod,
+            deliveryFee,
             total,
             paymentMethod: payload.paymentMethod,
             status: 'Pending'
@@ -223,13 +229,15 @@ const createOrderWithoutTransaction = async (payload) => {
       (sum, item) => sum + item.price * item.quantity,
       0
     );
-    const total = subtotal + DELIVERY_FEE;
+    const deliveryFee = DELIVERY_FEES[payload.deliveryMethod];
+    const total = subtotal + deliveryFee;
 
     return await Order.create({
       customer: payload.customer,
       items: orderItems,
       subtotal,
-      deliveryFee: DELIVERY_FEE,
+      deliveryMethod: payload.deliveryMethod,
+      deliveryFee,
       total,
       paymentMethod: payload.paymentMethod,
       status: 'Pending'
@@ -244,15 +252,28 @@ const createOrderWithoutTransaction = async (payload) => {
 
 const createOrder = async (req, res) => {
   try {
+    // Older versions of the website send no method: those orders are deliveries.
+    const deliveryMethod = String(req.body?.deliveryMethod || 'delivery').trim().toLowerCase();
+    if (!DELIVERY_METHODS.includes(deliveryMethod)) {
+      throw createHttpError(400, 'Choose delivery or pickup.');
+    }
+    const isPickup = deliveryMethod === 'pickup';
+
     const customerInput = req.body?.customer || {};
     const customer = {
       name: normalizeString(customerInput.name),
       phone: normalizeString(customerInput.phone),
-      location: normalizeString(customerInput.location)
+      // A pickup order needs no address, so none is kept for it.
+      location: isPickup ? '' : normalizeString(customerInput.location),
+      // Optional: lets the shop email order updates.
+      email: normalizeString(customerInput.email).toLowerCase()
     };
 
-    if (!customer.name || !customer.phone || !customer.location) {
-      throw createHttpError(400, 'Customer name, phone, and location are required.');
+    if (!customer.name || !customer.phone) {
+      throw createHttpError(400, 'Customer name and phone are required.');
+    }
+    if (!isPickup && !customer.location) {
+      throw createHttpError(400, 'Please enter the delivery location.');
     }
 
     Object.entries(MAX_LENGTH).forEach(([field, max]) => {
@@ -260,6 +281,10 @@ const createOrder = async (req, res) => {
         throw createHttpError(400, `Please shorten the ${field} (up to ${max} characters).`);
       }
     });
+
+    if (customer.email && !EMAIL_PATTERN.test(customer.email)) {
+      throw createHttpError(400, 'Please check the email address, or leave it empty.');
+    }
 
     const phoneDigits = customer.phone.replace(/\D/g, '');
     if (phoneDigits.length < 7 || phoneDigits.length > 15) {
@@ -325,7 +350,8 @@ const createOrder = async (req, res) => {
       customer,
       items,
       productIds,
-      paymentMethod: requestedPayment
+      paymentMethod: requestedPayment,
+      deliveryMethod
     };
 
     let order;
@@ -342,7 +368,13 @@ const createOrder = async (req, res) => {
     // Phone alert for the shop. Sent in the background so the customer isn't kept waiting.
     notifyNewOrder(order);
 
-    return res.status(201).json({ orderId: order.id, paymentMethod: order.paymentMethod });
+    return res.status(201).json({
+      orderId: order.id,
+      paymentMethod: order.paymentMethod,
+      deliveryMethod: order.deliveryMethod,
+      deliveryFee: order.deliveryFee,
+      total: order.total
+    });
   } catch (error) {
     const status = error.status || 500;
     return res.status(status).json({
@@ -352,5 +384,6 @@ const createOrder = async (req, res) => {
 };
 
 module.exports = {
-  createOrder
+  createOrder,
+  DELIVERY_FEES
 };

@@ -66,7 +66,10 @@ export default function OrderDetail({ orderId, onClose, onChanged, showToast }) 
             <section className="card p-4">
               <p className="font-display text-xl font-semibold">{order.customer?.name}</p>
               <p className="mt-1 flex items-start gap-1.5 text-sm text-muted">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> {order.customer?.location}
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" />{' '}
+                {order.deliveryMethod === 'pickup'
+                  ? `Picks up at the store${order.readyAt ? ' (ready)' : ''}`
+                  : order.customer?.location}
               </p>
               <p className="mt-1 text-sm text-muted">
                 {phone} · ordered {formatDate(order.createdAt)}
@@ -100,7 +103,7 @@ export default function OrderDetail({ orderId, onClose, onChanged, showToast }) 
               ))}
               <div className="space-y-1 p-3.5 text-sm">
                 <div className="flex justify-between text-muted">
-                  <span>Delivery</span>
+                  <span>{order.deliveryMethod === 'pickup' ? 'Store pickup' : 'Delivery'}</span>
                   <span className="tabular">{formatMoney(order.deliveryFee)}</span>
                 </div>
                 <div className="flex justify-between font-semibold">

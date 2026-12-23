@@ -1,22 +1,36 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Check, Phone, Smartphone } from 'lucide-react';
+import { Check, MapPin, Phone, Smartphone } from 'lucide-react';
 import { WhatsAppIcon } from '../components/BrandIcons';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { siteConfig } from '../data/siteConfig';
 
-const stepsFor = (whish) => [
+const lastStep = (whish, pickup) => {
+  if (pickup) {
+    return {
+      title: 'Pick it up in Batroun',
+      text: whish ? 'We confirm your payment, then keep it ready for you at the store.' : 'Pay in cash when you collect it.'
+    };
+  }
+  return {
+    title: 'Delivery',
+    text: whish ? 'We confirm your payment, then deliver it.' : 'Pay in cash when you receive it.'
+  };
+};
+
+const stepsFor = (whish, pickup) => [
   { title: 'Order received', text: 'Your order is in our system.' },
   whish
     ? { title: 'Pay with Whish', text: 'We send our Whish details on WhatsApp. Send the total there.' }
     : { title: 'We call to confirm', text: 'The ACE team calls the number you gave us.' },
-  { title: 'Delivery or pickup', text: whish ? 'We confirm your payment, then deliver or keep it ready for pickup.' : 'Pay in cash when you receive it.' }
+  lastStep(whish, pickup)
 ];
 
 const OrderSuccess = () => {
   const { id } = useParams();
   const [params] = useSearchParams();
   const whish = params.get('pay') === 'whish';
-  const steps = stepsFor(whish);
+  const pickup = params.get('pickup') === '1';
+  const steps = stepsFor(whish, pickup);
   const shortNumber = `#${String(id || '').slice(-6).toUpperCase()}`;
   const whishMessage = `Hello ACE, I placed order ${shortNumber} on the website and want to pay with Whish.`;
 
@@ -63,6 +77,26 @@ const OrderSuccess = () => {
           </div>
         ) : null}
 
+        {pickup ? (
+          <div className="flex flex-col gap-4 rounded-2xl border border-line p-5 sm:flex-row sm:items-center">
+            <MapPin className="h-6 w-6 shrink-0 text-accent" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-ink">Pickup at {siteConfig.location}</p>
+              <p className="text-sm text-muted">
+                Bring your order number {shortNumber}. {siteConfig.hoursNote}
+              </p>
+            </div>
+            <a
+              href={siteConfig.directionsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-outline shrink-0 px-5 py-2.5"
+            >
+              Get directions
+            </a>
+          </div>
+        ) : null}
+
         {/* A real sequence, so numbered steps fit here */}
         <ol className="grid gap-4 sm:grid-cols-3">
           {steps.map((step, index) => (
@@ -94,7 +128,7 @@ const OrderSuccess = () => {
         </div>
 
         <p className="text-center text-sm text-muted">
-          Questions about delivery?{' '}
+          Questions about pickup or delivery?{' '}
           <Link to="/faq" className="font-semibold text-accent hover:text-accentHover">
             Read the FAQ
           </Link>

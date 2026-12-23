@@ -42,7 +42,7 @@ These live in `ecommerce-store/frontend/src/data/siteConfig.js`. Change them the
 | Owner | Tony Assal |
 | Payment | Cash, or Whish. Whish details are sent to the customer on WhatsApp; no account number is shown on the site |
 | Delivery | Pickup in store, or delivery for a small fee |
-| Social | [Facebook](https://www.facebook.com/acecomputerslb), [Instagram](https://www.instagram.com/acecomputers.sarl), [TikTok](https://www.tiktok.com/@acecomputerrs) |
+| Social | [Facebook](https://www.facebook.com/acecomputerslb), [Instagram](https://www.instagram.com/acecomputers.sarl), [TikTok](https://www.tiktok.com/@acecomputerslb) |
 | Google rating shown | 4.5 from 33 reviews. Update `reviews` in `siteConfig.js` now and then |
 
 Brand colours come from the logo: royal blue `#014fda` (buttons, links), lighter blue `#3d7ff5`, and
@@ -87,7 +87,7 @@ files are `frontend/public/ace-logo.png` (full logo) and `ace-logo-mark.png` (he
 ecommerce-store/
   frontend/
     public/               logo, favicon, product photos (products/<id>.webp), robots.txt, llms.txt
-    scripts/              sitemap + prerender (run during deploy)
+    scripts/              sitemap, product pages, prerender (run during deploy)
     src/
       data/siteConfig.js  store facts, menu, home page text      ← most common edits
       data/christmas.js   Christmas season settings and gift list
@@ -166,12 +166,36 @@ delete. **Export** gives a CSV for Excel.
 ### Orders
 
 1. A customer orders on the site. The items are reserved, so stock minus reserved is what's left to sell.
-2. The order appears in **Orders → Pending** with the customer's name, phone, address, items and payment method (**Cash** or **Whish**).
+2. The order appears in **Orders → Pending** with the customer's name, phone, address (or a green **Pickup** label for store pickup, which has no delivery fee), email if they gave one, items and payment method (**Cash** or **Whish**).
 3. Contact the customer with the order panel's WhatsApp or call buttons. For **Whish**, send them the Whish payment details on WhatsApp. The order success page tells them to expect this.
-4. **Mark as delivered** takes the items out of stock. **Cancel** releases the reservation.
+4. For a pickup order, press **Mark ready for pickup** once it's packed and waiting at the shop. The order stays pending and the items stay held. **Not ready yet** takes it back.
+5. **Mark as delivered** (or **Mark as picked up**) takes the items out of stock. **Cancel** releases the reservation.
+6. If order emails are set up (section 10) and the customer gave an email, they're emailed when the order is ready for pickup, delivered, picked up or cancelled. The message after each change says whether the email went.
 
 Limits built in: up to 10 of each product per order online, and a cap on orders per hour from
 one connection (`ORDER_LIMIT_PER_HOUR`). Bigger orders go through phone or WhatsApp.
+
+### Website traffic
+
+**Traffic** in the sidebar (or Ctrl+K → Website traffic) shows how many people visit the site, next to
+orders and sales for the same days. Pick **Today**, **7 days**, **30 days** or **90 days**:
+
+- **Visits**, **pages viewed**, **orders placed** and **visits that ordered** (orders ÷ visits), each compared with the same number of days before.
+- **Visits by day**, with a mark on days that had orders. Point at a bar to see that day's numbers.
+- **Where visitors came from** (Google, Instagram, Facebook, WhatsApp, TikTok, direct, other sites), **most viewed pages**, **devices** (phone, computer, tablet).
+- **Most viewed products**, with how many of each were delivered in the same days. Click one to edit it.
+- **How far shoppers get**: visits, product pages, cart, checkout, orders.
+
+The website counts visits itself (`POST /api/visit` on the store API, saved per day in `sitevisits`). There
+are no cookies and nothing that identifies a visitor: only which page, the day (Beirut time), where the
+first page of a visit came from, and the kind of device. A visit is one browser tab session. Search
+engines, link previews and the build's own prerender step aren't counted. Ad blockers can stop some page
+views from being counted, so treat the numbers as a close guide, not an exact count. Counting starts
+when this update is live on the site, so earlier days show no visits.
+
+For the device type and the bot filter to work, the API's CloudFront needs one extra behavior
+(one-time, see [section 10](#10-settings-and-secrets), "Visit counter"). Without it, visits are still
+counted but every visit shows as a computer.
 
 ---
 
@@ -230,8 +254,11 @@ All in `ecommerce-store/frontend/src/`. Merge to `main` and the site redeploys i
 | Colours | `tailwind.config.js` and `index.css` |
 | Google Analytics | GitHub variable `VITE_GA_MEASUREMENT_ID` (blank = off) |
 
-The sitemap is generated on every build (`scripts/generate-sitemap.mjs`). Add new pages there. After
-deploy, every page is prerendered to static HTML so Google sees full content.
+The sitemap is generated on every build (`scripts/generate-sitemap.mjs`). Add new pages there. Each
+build also writes a page file per product with its own title, photo, price and stock for Google
+(`scripts/generate-product-pages.mjs`), and after deploy the main pages are prerendered to static HTML.
+Getting the site into Google also needs a few one-time steps in AWS and Google Search Console:
+see [`ecommerce-store/deployment/google-search.md`](ecommerce-store/deployment/google-search.md).
 
 ---
 
@@ -319,8 +346,8 @@ First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 | `CORS_ORIGIN` | Sites allowed to call the API, comma-separated, e.g. `https://acecomputerslb.com` |
 | `TRUST_PROXY` | Number of proxies in front of the API (default `2`: CloudFront + load balancer), so rate limits see the real visitor |
 | `ORDER_LIMIT_PER_HOUR` | Max orders per hour from one connection (default `20`) |
+| `VISIT_LIMIT_PER_HOUR` | Max page views counted per hour from one connection (default `300`), so one address can't inflate the Traffic page |
 | `DNS_SERVERS` | Optional, e.g. `1.1.1.1,8.8.8.8` if the database address can't be looked up |
-| `VISIT_LIMIT_PER_HOUR` | Max visit-counter calls per hour from one connection (default `300`) |
 | `MOBILE_ADMIN_PASSWORD` | Phone app password, 12+ characters. Without it the phone app can't sign in. Changing it signs out every phone |
 | `MOBILE_SESSION_SECRET` | 32+ random characters. Signs phone sessions |
 | `MOBILE_SESSION_DAYS` | Optional; how long a phone stays signed in, default `30` |
@@ -338,7 +365,10 @@ First-time AWS setup notes: `ecommerce-store/deployment/aws.md`.
 | `JWT_EXPIRES_IN` | Session length, default `8h` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Upload-only key for photos (below) |
 | `S3_BUCKET`, `S3_REGION`, `PUBLIC_ASSET_BASE` | Optional; default `acecomputerslb.com`, `eu-central-1`, `https://acecomputerslb.com` |
-| `DNS_SERVERS` | Optional; the server falls back to public DNS by itself |
+| `DNS_SERVERS` | Optional DNS servers to try first. Without it the server tries this network's DNS, then public DNS, then a secure web lookup (DNS over HTTPS) by itself |
+| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | Optional. Send-only Amazon SES key for order emails (below) |
+| `MAIL_FROM` | Address order emails come from, e.g. `orders@acecomputerslb.com` |
+| `SES_REGION`, `MAIL_REPLY_TO` | Optional; default `eu-central-1` and none (replies go to `MAIL_FROM`) |
 
 **Photo upload key (one-time):** in AWS IAM create a user (e.g. `ace-admin-uploads`) with no console access
 and only this inline policy, then create an access key and enter it in Connection settings:
@@ -351,6 +381,48 @@ and only this inline policy, then create an access key and enter it in Connectio
   ]
 }
 ```
+
+**Visit counter (one-time, recommended):** the API's CloudFront normally doesn't pass on which browser a
+visitor uses, so the Traffic page can't tell phones from computers or leave search engines out. Add a
+behavior that passes it on for the counter only:
+
+1. AWS console → **CloudFront** → the distribution whose domain is `d3gq8urup3ba6k.cloudfront.net` → **Behaviors** → **Create behavior**.
+2. Path pattern: `/api/visit`. Origin: the Elastic Beanstalk origin (the same one the default behavior uses).
+3. Viewer protocol policy: **Redirect HTTP to HTTPS**. Allowed HTTP methods: **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE**.
+4. Cache policy: **CachingDisabled**. Origin request policy: **AllViewerExceptHostHeader**. Save.
+
+Success looks like: a few minutes after you open the website on your phone, ACE Admin → Traffic → Today
+shows a visit under **Devices → Phone**.
+
+**Order emails (one-time, optional):** emails are sent from the admin app on the shop PC, because that's
+where order changes happen. Until this is done, everything works and simply no emails go out.
+
+1. In the AWS console, switch the region to **Europe (Frankfurt)**. Open **Amazon SES → Identities → Create identity**,
+   choose **Domain**, enter `acecomputerslb.com`, and create it. Add the DNS records it lists wherever the domain's
+   DNS is managed (if that's Route 53, SES offers to add them for you). Wait until the identity shows **Verified**.
+2. In **SES → Account dashboard**, choose **Request production access**. Describe it as order updates to customers
+   who gave their email at checkout. Until AWS approves this, SES only sends to addresses you've verified yourself.
+3. In **IAM → Users**, create a user (e.g. `ace-admin-email`) with no console access and only this inline policy,
+   then create an access key (use case: application running outside AWS):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "*",
+      "Condition": { "StringEquals": { "ses:FromAddress": "orders@acecomputerslb.com" } }
+    }
+  ]
+}
+```
+
+4. In ACE Admin, open **Connection settings → Order emails**, enter the key ID, the secret and
+   `orders@acecomputerslb.com`, and save.
+5. Test it: place a pickup order on the site with your own email, then press **Mark ready for pickup**.
+   The message in the app should say the customer was emailed.
 
 ---
 
@@ -398,6 +470,7 @@ links work. For one-off edits, use the admin app instead.
 | Site shows 502 / API down | Elastic Beanstalk → Ace-Website-env → Health and Logs. Check `MONGODB_URI` is set in Environment properties (region **Frankfurt**) |
 | Deploy fails "Application Version already exists" | Re-run the workflow from a new commit; each version is named after the commit |
 | `querySrv ETIMEOUT` / `ESERVFAIL` running scripts | Run with `DNS_SERVERS=1.1.1.1,8.8.8.8` |
+| Admin app "couldn't look up the database address" | The network can't find the database by any route, including the secure web lookup. Restart the router, or try a phone hotspot to check it's the network. The server log (**Open log**) lists each lookup it tried |
 | PowerShell: "running scripts is disabled" | Use `npm.cmd` instead of `npm` |
 | Building the installer on your PC fails on winCodeSign | Not needed any more; GitHub builds it. If you must, `signAndEditExecutable: false` is already set |
 | A page link like `/second-hand` gives an error when opened directly | Set the CloudFront 403 → `/index.html` (200) error response (section 11) |

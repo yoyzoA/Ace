@@ -36,7 +36,7 @@ const explainBackendFailure = (log) => {
     return 'The database rejected the username or password in the database link. Open Settings and paste the correct database connection string.';
   }
   if (/querySrv|queryTxt|ENOTFOUND|ESERVFAIL|ETIMEOUT/i.test(log)) {
-    return "The app couldn't look up the database address. Check that you're online, then try again.";
+    return "The app couldn't look up the database address on this network, even through the backup lookups. Check that you're online. If it keeps happening, restart the router or try another connection, such as a phone hotspot.";
   }
   if (/MONGODB_URI|JWT_SECRET|ADMIN_EMAIL|ADMIN_PASSWORD/.test(log)) {
     return 'Some settings are missing. Open Settings and fill them in.';
@@ -250,8 +250,11 @@ const registerIpcHandlers = () => {
       MONGODB_URI: saved.MONGODB_URI || '',
       ADMIN_EMAIL: saved.ADMIN_EMAIL || '',
       AWS_ACCESS_KEY_ID: saved.AWS_ACCESS_KEY_ID || '',
+      SES_ACCESS_KEY_ID: saved.SES_ACCESS_KEY_ID || '',
+      MAIL_FROM: saved.MAIL_FROM || '',
       hasPassword: Boolean(saved.ADMIN_PASSWORD),
-      hasAwsSecret: Boolean(saved.AWS_SECRET_ACCESS_KEY)
+      hasAwsSecret: Boolean(saved.AWS_SECRET_ACCESS_KEY),
+      hasSesSecret: Boolean(saved.SES_SECRET_ACCESS_KEY)
     };
   });
 

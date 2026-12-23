@@ -49,11 +49,22 @@ Lebanon (since 1996; ISP since 1998). It also includes **ACE Admin**, the Window
 - `published: false` hides the product from the site but keeps it in the admin app.
 - A sale applies only when `0 < salePrice < price`. The store API sends `salePrice` only then and charges it (`effectivePrice` in `orderController.js`); the website uses `utils/pricing.js` (`getPrice`, `isOnSale`) everywhere a price is shown, totalled, filtered or sorted.
 - Available to sell = `stock - reserved`. An order reserves stock; **Completed** deducts it; **Cancelled** releases it. Order statuses: `Pending`, `Completed`, `Cancelled`.
+- Orders have `deliveryMethod`: `delivery` (fee charged, `customer.location` required) or `pickup` (no fee, no location; collected at the store from `siteConfig.location`). Old orders without it are deliveries. The server charges from `DELIVERY_FEES` in `orderController.js`; the website only shows the fee from `frontend/src/utils/delivery.js`, so keep the two in step. **Completed** means delivered or picked up.
+- Pickup orders can be marked ready in ACE Admin (`readyAt`, admin route `PATCH /admin/orders/:id/ready`); the status stays `Pending`. `customer.email` is optional. ACE Admin emails the customer through Amazon SES (`admin-backend/services/orderEmails.js`) when an order is marked ready, Completed or Cancelled, only if `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` and `MAIL_FROM` are set; a failed email never blocks the order change.
 - Collections are derived in `frontend/src/data/collections.js`, not stored:
   - **Speakers**: name or subcategory matches speaker or soundbar.
   - **Second-hand**: `condition === 'used'`, or the name says used, refurbished or open box.
 - Categories (with icons in `frontend/src/data/categoryIcons.js`): Laptops, Computer Components, Monitors & Displays, Gaming, Accessories, Cables & Adapters, Networking, Printers & Supplies, Audio, Security & Surveillance, Storage, Tablets, Gadgets & Electronics, Wearables, Smart Home, Office & Media, Tools & Mobility, Toys. Reuse these and don't add near-duplicates.
 - **The model is duplicated** in `ecommerce-store/backend/models/` and `admin-system/admin-backend/models/`. Change both, plus the admin `productPayload` (`src/api/adminApi.js`) and the admin route `BULK_FIELDS` / create / update handlers.
+
+## Website traffic
+
+- The site counts its own page views: `trackPageView` in `frontend/src/utils/analytics.js` posts `{ path, first, referrer }` as text to `POST /api/visit` (skipped in mock builds and under automation). No cookies or visitor ids; `first` comes from `sessionStorage`.
+- The store API (`controllers/visitController.js`, `utils/visits.js`) adds to daily counters in `sitevisits`: `{ day (Beirut), kind: total|path|source|device, key, count }`. Paths outside the site's pages, and product ids that don't exist, count as `/other`. Bots are skipped by user agent. Rate-limited by `VISIT_LIMIT_PER_HOUR`.
+- New site routes go in `STATIC_PATHS` in `utils/visits.js` too, or they count as `/other`.
+- ACE Admin reads `sitevisits` directly from Atlas (read-only model `admin-backend/models/SiteVisit.js`, keep in step) for its **Traffic** page: admin route `GET /admin/analytics/traffic?range=today|7d|30d|90d` (`services/traffic.js`, days from `lib/shopDays.js`). No traffic data goes through a public route.
+- Google Analytics code exists but stays off unless `VITE_GA_MEASUREMENT_ID` is passed at build (deploy.yml doesn't).
+- PR 19 (Android app) carries the same visit counter files; keep them identical so it merges cleanly.
 
 ## Product content
 
@@ -73,6 +84,7 @@ When asked to write or fix product information:
   - The palette comes from the logo. Admin app tokens are RGB triplets in its `index.css`, with light and dark themes.
 - Copy is plain, short and friendly, in sentence case. Say "cash or Whish", "pickup or delivery", "Batroun".
 - Pages set their title and description with `usePageMeta`. New routes go in `App.jsx` **and** `scripts/generate-sitemap.mjs`.
+- Search: after `vite build`, `postbuild` writes `sitemap.xml` and `dist/products/<id>/index.html` for every shown product (`scripts/generate-product-pages.mjs`, live-data builds only). Product structured data comes from `src/utils/productSeo.js`, shared by the product page and that script; keep them in step.
 - Seasonal: `src/data/christmas.js` (`enabled`, `startsOn`/`endsOn`, `bannerProductIds`, `giftIds`). 147 photo-less products are hidden for the 2026 season.
 - Must work at 390px phone width with no horizontal scroll. Check the header nav at 1024px too, since links have wrapped there before.
 
@@ -86,7 +98,7 @@ When asked to write or fix product information:
 
 ## Known gotchas
 
-- The owner's network sometimes fails `mongodb+srv` DNS lookups (`querySrv ETIMEOUT`/`ESERVFAIL`). Scripts accept `DNS_SERVERS=1.1.1.1,8.8.8.8`; the admin server falls back to public DNS by itself.
+- The owner's network sometimes fails `mongodb+srv` DNS lookups (`querySrv ETIMEOUT`/`ESERVFAIL`). Scripts accept `DNS_SERVERS=1.1.1.1,8.8.8.8`; the admin server (`admin-backend/lib/mongoAddress.js`) tries the network's DNS, then public DNS, then DNS over HTTPS (Cloudflare, Google), each time-limited; over HTTPS it rewrites the link to a standard `mongodb://` link with the servers filled in.
 - Admin app "Can't reach the admin server" usually means Atlas Network Access doesn't allow the PC's current IP. The app now shows the actual reason.
 - AWS resources are in **Frankfurt (eu-central-1)**. The console often opens in N. Virginia and shows "no environments".
 - The Elastic Beanstalk security group allows only the CloudFront origin-facing prefix list. Changing EB configuration can reset it.
@@ -95,7 +107,10 @@ When asked to write or fix product information:
 
 ## Open items (owner to do in AWS/Atlas)
 
-- CloudFront (website): set default root object `index.html`, add a 403 → `/index.html` (200) error response, and attach a security-headers policy.
+- CloudFront (API): add a `/api/visit` behavior with CachingDisabled + AllViewerExceptHostHeader so the visit counter sees the real browser (README section 10, "Visit counter").
+
+- CloudFront (website): set default root object `index.html`, attach the `spa-clean-urls` viewer-request function, and return `/index.html` with **200** for 403 and 404. Until then every page address answers Google with an error code and the site isn't indexed. Steps: `ecommerce-store/deployment/google-search.md`. Also attach a security-headers policy.
+- Google Search Console (DNS-verified domain property, submit `sitemap.xml`) and the Google Business Profile website link. Same guide.
 - MFA on the AWS root user and the IAM user.
 - Atlas: restrict Network Access to the EB server IP and the shop PC, and use a strong DB password.
 - Create the `ace-admin-uploads` IAM user and key for photo uploads (see README section 10).

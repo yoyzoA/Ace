@@ -1,5 +1,14 @@
 // Script for the first-run settings window (setup.html).
-const fields = ['MONGODB_URI', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'];
+const fields = [
+  'MONGODB_URI',
+  'ADMIN_EMAIL',
+  'ADMIN_PASSWORD',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'SES_ACCESS_KEY_ID',
+  'SES_SECRET_ACCESS_KEY',
+  'MAIL_FROM'
+];
 const $ = (id) => document.getElementById(id);
 let imported = {};
 
@@ -27,6 +36,7 @@ window.adminSetup.load().then((current) => {
   // Saved secrets aren't shown; leaving them empty keeps them.
   if (current?.hasPassword) $('ADMIN_PASSWORD').placeholder = 'Saved. Leave empty to keep it.';
   if (current?.hasAwsSecret) $('AWS_SECRET_ACCESS_KEY').placeholder = 'Saved. Leave empty to keep it.';
+  if (current?.hasSesSecret) $('SES_SECRET_ACCESS_KEY').placeholder = 'Saved. Leave empty to keep it.';
 });
 
 $('ADMIN_PASSWORD').addEventListener('input', strength);

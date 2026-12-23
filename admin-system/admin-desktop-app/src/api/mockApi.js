@@ -56,7 +56,13 @@ export const updateOrderStatus = async (id, status) => {
   orders = orders.map((o) =>
     o._id === id ? { ...o, status, completedAt: status === 'Completed' ? new Date().toISOString() : null } : o
   );
-  return clone(orders.find((o) => o._id === id));
+  return { ...clone(orders.find((o) => o._id === id)), emailStatus: { sent: false, reason: 'not-set-up' } };
+};
+
+export const setOrderReady = async (id, ready) => {
+  await wait();
+  orders = orders.map((o) => (o._id === id ? { ...o, readyAt: ready ? new Date().toISOString() : null } : o));
+  return { ...clone(orders.find((o) => o._id === id)), emailStatus: { sent: false, reason: 'not-set-up' } };
 };
 
 const dayKey = (date) => new Date(date).toISOString().slice(0, 10);
@@ -135,4 +141,117 @@ export const mergeCategory = async (from, to) => {
     return { ...p, category: to };
   });
   return { moved, from, to };
+};
+
+/* ---------- Sample website traffic for the Traffic page preview ---------- */
+
+const RANGE_DAYS = { today: 1, '7d': 7, '30d': 30, '90d': 90 };
+const SAMPLE_PAGES = [
+  ['/', 'Home', 0.34],
+  ['/products', 'Shop (all products)', 0.21],
+  ['/christmas', 'Christmas gifts', 0.08],
+  ['/second-hand', 'Second-hand', 0.05],
+  ['/promotions', 'Promotions', 0.04],
+  ['/cart', 'Cart', 0.035],
+  ['/checkout', 'Checkout', 0.015],
+  ['/contact', 'Contact', 0.012],
+  ['/about', 'About', 0.008],
+  ['/order-success', 'Order placed', 0.004]
+];
+const SAMPLE_SOURCES = [
+  ['Direct', 0.41],
+  ['Google', 0.27],
+  ['Instagram', 0.14],
+  ['Facebook', 0.07],
+  ['WhatsApp', 0.05],
+  ['TikTok', 0.04],
+  ['Other sites', 0.02]
+];
+
+// A steady made-up pattern (busier at weekends), so the preview looks the same every time.
+const sampleVisitsOn = (date) => {
+  const d = new Date(date);
+  const weekend = d.getDay() === 0 || d.getDay() === 6 ? 1.35 : 1;
+  return Math.round((48 + 14 * Math.sin(d.getDate() / 2.3)) * weekend);
+};
+
+export const getTraffic = async (range = '30d') => {
+  await wait();
+  const count = RANGE_DAYS[range] || 30;
+  const dates = (offset) =>
+    Array.from({ length: count }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (count - 1 - i) - offset);
+      return dayKey(d);
+    });
+  const days = dates(0);
+  const previousDays = dates(count);
+  const completed = orders.filter((o) => o.status === 'Completed');
+  const byDay = days.map((date) => {
+    const visits = sampleVisitsOn(date);
+    return {
+      date,
+      visits,
+      views: Math.round(visits * 3.1),
+      orders: orders.filter((o) => dayKey(o.createdAt) === date).length,
+      revenue: completed.filter((o) => dayKey(o.completedAt) === date).reduce((s, o) => s + o.total, 0)
+    };
+  });
+  const total = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
+  const visits = total(byDay, 'visits');
+  const views = total(byDay, 'views');
+  const placed = total(byDay, 'orders');
+  const previousVisits = previousDays.reduce((s, d) => s + Math.round(sampleVisitsOn(d) * 0.9), 0);
+  const previousOrders = Math.max(0, placed - 1);
+  const shown = products.filter((p) => p.published !== false).slice(0, 8);
+  const productViews = Math.round(views * 0.22);
+
+  return {
+    range: RANGE_DAYS[range] ? range : '30d',
+    from: days[0],
+    to: days[days.length - 1],
+    countingSince: previousDays[0],
+    totals: {
+      visits,
+      views,
+      pagesPerVisit: visits ? views / visits : 0,
+      orders: placed,
+      cancelled: orders.filter((o) => o.status === 'Cancelled').length,
+      conversion: visits ? placed / visits : 0,
+      revenue: total(byDay, 'revenue'),
+      delivered: completed.length
+    },
+    previous: {
+      from: previousDays[0],
+      to: previousDays[previousDays.length - 1],
+      visits: previousVisits,
+      views: Math.round(previousVisits * 2.9),
+      orders: previousOrders,
+      conversion: previousVisits ? previousOrders / previousVisits : 0,
+      revenue: Math.round(total(byDay, 'revenue') * 0.8)
+    },
+    byDay,
+    pages: SAMPLE_PAGES.map(([path, label, share]) => ({ path, label, views: Math.round(views * share) })),
+    products: shown.map((p, i) => ({
+      _id: p._id,
+      name: p.name,
+      image: (p.images || [])[0] || '',
+      views: Math.round(productViews / (i + 2.2)),
+      sold: Math.max(0, 3 - i)
+    })),
+    sources: SAMPLE_SOURCES.map(([key, share]) => ({ key, count: Math.round(visits * share) })),
+    devices: [
+      { key: 'Phone', count: Math.round(visits * 0.78) },
+      { key: 'Computer', count: Math.round(visits * 0.18) },
+      { key: 'Tablet', count: Math.round(visits * 0.04) }
+    ],
+    steps: {
+      visits,
+      productViews,
+      cart: Math.round(views * 0.035),
+      checkout: Math.round(views * 0.015),
+      orderPlaced: Math.round(views * 0.004),
+      orders: placed
+    }
+  };
 };

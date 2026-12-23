@@ -270,9 +270,23 @@ export const updateOrderStatus = async (id, status) => {
   return response.data;
 };
 
+// Pickup orders: mark as packed and waiting at the store (ready = true), or take that back.
+export const setOrderReady = async (id, ready) => {
+  if (MOCK_MODE) return (await useMock()).setOrderReady(id, ready);
+  const response = await client.patch(`/admin/orders/${id}/ready`, { ready });
+  return response.data;
+};
+
 export const getAnalyticsSummary = async () => {
   if (MOCK_MODE) return (await useMock()).getSummary();
   const response = await client.get('/admin/analytics/summary');
+  return response.data;
+};
+
+// Website visits next to orders and sales. range: 'today', '7d', '30d' or '90d'.
+export const getTraffic = async (range = '30d') => {
+  if (MOCK_MODE) return (await useMock()).getTraffic(range);
+  const response = await client.get('/admin/analytics/traffic', { params: { range } });
   return response.data;
 };
 

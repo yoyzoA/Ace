@@ -11,6 +11,7 @@ const orderRoutes = require('./routes/orders');
 const analyticsRoutes = require('./routes/analytics');
 const uploadRoutes = require('./routes/uploads');
 const { requireAuth } = require('./middleware/auth');
+const { resolveDatabaseLink } = require('./lib/mongoAddress');
 
 dotenv.config();
 
@@ -59,23 +60,12 @@ app.use((err, req, res, next) => {
 });
 
 // Some home and office routers can't answer the lookups a mongodb+srv:// link needs.
-// DNS_SERVERS=1.1.1.1,8.8.8.8 forces public DNS; otherwise we fall back to it on that error.
-const PUBLIC_DNS = ['1.1.1.1', '8.8.8.8'];
-const isDnsFailure = (error) =>
-  /querySrv|queryTxt|ENOTFOUND|ESERVFAIL|ETIMEOUT|ECONNREFUSED/.test(`${error?.code || ''} ${error?.message || ''}`) &&
-  /mongodb\+srv:/.test(MONGODB_URI);
-
+// lib/mongoAddress.js tries this network's DNS, then public DNS, then DNS over HTTPS, each with
+// a time limit. DNS_SERVERS=1.1.1.1,8.8.8.8 sets the DNS servers to try first.
 const connectDatabase = async () => {
   if (process.env.DNS_SERVERS) dns.setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()));
-  const options = { serverSelectionTimeoutMS: 15000 };
-  try {
-    await mongoose.connect(MONGODB_URI, options);
-  } catch (error) {
-    if (!isDnsFailure(error) || process.env.DNS_SERVERS) throw error;
-    console.error('Database lookup failed with this network\'s DNS; retrying with public DNS.');
-    dns.setServers(PUBLIC_DNS);
-    await mongoose.connect(MONGODB_URI, options);
-  }
+  const { uri } = await resolveDatabaseLink(MONGODB_URI);
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 });
 };
 
 const startServer = async () => {

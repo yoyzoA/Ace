@@ -17,7 +17,13 @@ const KEYS = [
   'AWS_SECRET_ACCESS_KEY',
   'S3_BUCKET',
   'S3_REGION',
-  'PUBLIC_ASSET_BASE'
+  'PUBLIC_ASSET_BASE',
+  // Optional: order emails to customers through Amazon SES (send-only key)
+  'SES_ACCESS_KEY_ID',
+  'SES_SECRET_ACCESS_KEY',
+  'SES_REGION',
+  'MAIL_FROM',
+  'MAIL_REPLY_TO'
 ];
 
 const settingsFile = (app) => path.join(app.getPath('userData'), 'admin-settings.env');
@@ -80,6 +86,24 @@ const validate = (values) => {
   }
   if (secret && !keyId) {
     errors.AWS_ACCESS_KEY_ID = 'Add the access key ID that goes with this secret.';
+  }
+  const sesId = values.SES_ACCESS_KEY_ID || '';
+  const sesSecret = values.SES_SECRET_ACCESS_KEY || '';
+  const from = values.MAIL_FROM || '';
+  if (sesId && !/^(AKIA|ASIA)[A-Z0-9]{12,}$/.test(sesId)) {
+    errors.SES_ACCESS_KEY_ID = 'Access key IDs start with AKIA, like AKIAXXXXXXXXXXXXXXXX.';
+  }
+  if ((sesSecret || from) && !sesId) {
+    errors.SES_ACCESS_KEY_ID = 'Add the email key ID too.';
+  }
+  if ((sesId || from) && !sesSecret) {
+    errors.SES_SECRET_ACCESS_KEY = 'Add the secret that goes with the email key.';
+  }
+  if ((sesId || sesSecret) && !from) {
+    errors.MAIL_FROM = 'Add the address emails are sent from.';
+  }
+  if (from && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) {
+    errors.MAIL_FROM = 'Enter an email address, like orders@acecomputerslb.com.';
   }
   return errors;
 };
