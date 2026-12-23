@@ -319,7 +319,30 @@ const adjustPoints = async (phoneInput, pointsInput, noteInput) => {
   return accountDetail(phone);
 };
 
+// Free points left held with no pending order using them (for example if ACE Admin closed
+// in the moment between holding points and lowering the order's total). Held is set back to
+// what this customer's pending orders actually use.
+const freeStuckPoints = async (phoneInput) => {
+  const phone = phoneKey(phoneInput);
+  if (!phone) throw createHttpError(400, 'Enter a phone number.');
+  const account = await PointsAccount.findOne({ phone }).lean();
+  if (!account) throw createHttpError(404, 'This number has no points.');
+
+  const pending = await Order.find({ status: 'Pending', pointsUsed: { $gt: 0 } }).lean();
+  const inUse = pending
+    .filter((order) => phoneKey(order.customer?.phone) === phone)
+    .reduce((sum, order) => sum + (order.pointsUsed || 0), 0);
+  const stuck = (account.held || 0) - inUse;
+
+  if (stuck > 0) {
+    const result = await PointsAccount.updateOne({ _id: account._id, held: account.held }, { $set: { held: inUse } });
+    if (!result?.modifiedCount) throw createHttpError(409, "The customer's points changed. Try again.");
+  }
+  return { freed: Math.max(stuck, 0), ...(await accountDetail(phone)) };
+};
+
 module.exports = {
+  freeStuckPoints,
   pointsOptionForOrder,
   usePointsOnOrder,
   removePointsFromOrder,

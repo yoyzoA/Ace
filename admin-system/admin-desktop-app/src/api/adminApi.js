@@ -313,6 +313,13 @@ export const adjustPoints = async (phone, points, note) => {
   return response.data;
 };
 
+// Free points held with no pending order using them.
+export const freeStuckPoints = async (phone) => {
+  if (MOCK_MODE) return (await useMock()).freeStuckPoints(phone);
+  const response = await client.post(`/admin/points/${encodeURIComponent(phone)}/free-held`, {});
+  return response.data;
+};
+
 // Give points for orders completed before the points program. Safe to run again.
 export const countPastOrders = async () => {
   if (MOCK_MODE) return (await useMock()).countPastOrders();

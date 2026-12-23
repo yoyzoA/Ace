@@ -1,5 +1,5 @@
 const express = require('express');
-const { listAccounts, accountDetail, adjustPoints, countPastOrders } = require('../services/points');
+const { listAccounts, accountDetail, adjustPoints, countPastOrders, freeStuckPoints } = require('../services/points');
 
 // ACE points for the Customers & points page. Admin only (mounted behind requireAuth).
 const router = express.Router();
@@ -38,6 +38,15 @@ router.post('/:phone/adjust', async (req, res) => {
     return res.json(await adjustPoints(req.params.phone, req.body?.points, req.body?.note));
   } catch (error) {
     return send(res, error, 'Failed to change points.');
+  }
+});
+
+// Free points held with no pending order using them.
+router.post('/:phone/free-held', async (req, res) => {
+  try {
+    return res.json(await freeStuckPoints(req.params.phone));
+  } catch (error) {
+    return send(res, error, 'Failed to free the held points.');
   }
 });
 

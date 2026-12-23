@@ -182,7 +182,8 @@ accounts: points belong to the phone number they order with.
   until the order is completed (then they're used) or cancelled (then they go back).
 - **Expiry:** points expire 12 months after the customer's last completed order.
 - **Customers & points** page: search a phone number or name, see the balance and history, and
-  add or remove points with a reason. The first time, press **Count past orders** to give points
+  add or remove points with a reason. **Free stuck points** (under the held number) lets go of
+  held points that no pending order is using, for example if ACE Admin closed mid-press. The first time, press **Count past orders** to give points
   for orders completed before the program started. It never counts an order twice.
 
 The rules are in `admin-system/admin-backend/lib/points.js`; the website explains them from

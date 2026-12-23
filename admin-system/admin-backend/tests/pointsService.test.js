@@ -313,3 +313,22 @@ test('Count past orders pressed twice at once counts each order once', async () 
   assert.equal(account().balance, 350);
   assert.equal(entries.filter((e) => e.kind === 'past-order').length, 2);
 });
+
+test('Free stuck points lets go of points held with no pending order, and keeps the rest', async () => {
+  reset();
+  accounts.push({ _id: new mongoose.Types.ObjectId(), phone: '9613123456', balance: 2300, held: 0, lastEarnedAt: new Date() });
+  const order = addOrder({ subtotal: 10 });
+  await points.usePointsOnOrder(order._id);
+  assert.equal(account().held, 1000);
+  // ACE Admin closed after holding 800 more points but before the order was changed.
+  account().held += 800;
+
+  const result = await points.freeStuckPoints('+961 3 123 456');
+  assert.equal(result.freed, 800);
+  assert.equal(account().held, 1000);
+  assert.equal(account().balance, 2300);
+
+  const again = await points.freeStuckPoints('03123456');
+  assert.equal(again.freed, 0);
+  assert.equal(account().held, 1000);
+});

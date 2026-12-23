@@ -366,3 +366,16 @@ export const setOrderPoints = async (id, use) => {
   });
   return clone(orders.find((o) => o._id === id));
 };
+
+export const freeStuckPoints = async (phone) => {
+  await wait();
+  ensurePoints();
+  const key = pointsKey(phone);
+  const account = pointsAccounts.get(key);
+  const inUse = orders
+    .filter((o) => o.status === 'Pending' && o.pointsUsed > 0 && pointsKey(o.customer?.phone) === key)
+    .reduce((s, o) => s + o.pointsUsed, 0);
+  const freed = account ? Math.max(account.held - inUse, 0) : 0;
+  if (account) account.held = Math.min(account.held, inUse);
+  return { freed, ...(await getPointsAccount(phone)) };
+};

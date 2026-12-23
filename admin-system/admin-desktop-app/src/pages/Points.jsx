@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Gift, RefreshCw, Search, Users } from 'lucide-react';
 import { Drawer, EmptyState, ErrorBanner, Skeleton, useConfirm, useToast } from '../components/ui';
-import { adjustPoints, countPastOrders, getErrorMessage, getPointsAccount, getPointsAccounts } from '../api/adminApi';
+import { adjustPoints, countPastOrders, freeStuckPoints, getErrorMessage, getPointsAccount, getPointsAccounts } from '../api/adminApi';
 import { formatDate, formatMoney } from '../lib/format';
 
 /*
@@ -22,6 +22,8 @@ const KIND_LABELS = {
 
 function CustomerPanel({ phone, onClose, onChanged }) {
   const toast = useToast();
+  const confirm = useConfirm();
+  const [freeing, setFreeing] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [points, setPoints] = useState('');
@@ -61,6 +63,27 @@ function CustomerPanel({ phone, onClose, onChanged }) {
     }
   };
 
+  const freeHeld = async () => {
+    const ok = await confirm({
+      title: 'Free stuck points?',
+      message:
+        'Points stay held only while a pending order uses them. This lets go of any held points that no pending order is using, so the customer can use them again.',
+      confirmLabel: 'Free them'
+    });
+    if (!ok) return;
+    setFreeing(true);
+    try {
+      const result = await freeStuckPoints(phone);
+      setData(result);
+      onChanged();
+      toast(result.freed ? `Freed ${result.freed} points.` : 'Nothing was stuck: every held point belongs to a pending order.');
+    } catch (err) {
+      toast({ tone: 'error', message: getErrorMessage(err) });
+    } finally {
+      setFreeing(false);
+    }
+  };
+
   const account = data?.account;
 
   return (
@@ -79,6 +102,11 @@ function CustomerPanel({ phone, onClose, onChanged }) {
               <div className="rounded-xl border border-line p-3">
                 <p className="text-xs text-muted">Held by pending orders</p>
                 <p className="font-display text-xl font-semibold tabular text-ink">{fmt(account.held)}</p>
+                {account.held > 0 ? (
+                  <button type="button" className="mt-1 text-xs font-semibold text-accent hover:underline" onClick={freeHeld} disabled={freeing}>
+                    {freeing ? 'Checking…' : 'Free stuck points'}
+                  </button>
+                ) : null}
               </div>
               <div className="rounded-xl border border-line p-3">
                 <p className="text-xs text-muted">Expires</p>
