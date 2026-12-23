@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { notifyNewOrder } = require('../services/push');
 
 // How the order reaches the customer, and what each way costs. The server decides the fee:
 // whatever the website shows, an order is charged from this table only.
@@ -369,6 +370,9 @@ const createOrder = async (req, res) => {
       }
       order = await createOrderWithoutTransaction(payload);
     }
+
+    // Phone alert for the shop. Sent in the background so the customer isn't kept waiting.
+    notifyNewOrder(order);
 
     return res.status(201).json({
       orderId: order.id,

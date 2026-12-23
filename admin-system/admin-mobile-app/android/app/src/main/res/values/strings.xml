@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ACE Admin</string>
+    <string name="title_activity_main">ACE Admin</string>
+    <string name="package_name">com.acecomputerslb.admin</string>
+    <string name="custom_url_scheme">com.acecomputerslb.admin</string>
+</resources>
