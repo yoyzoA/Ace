@@ -189,6 +189,7 @@ const createOrderWithTransaction = async (payload) => {
             deliveryFee,
             total,
             paymentMethod: payload.paymentMethod,
+            pointsRequested: payload.pointsRequested,
             status: 'Pending'
           }
         ],
@@ -239,6 +240,7 @@ const createOrderWithoutTransaction = async (payload) => {
       deliveryFee,
       total,
       paymentMethod: payload.paymentMethod,
+      pointsRequested: payload.pointsRequested,
       status: 'Pending'
     });
   } catch (error) {
@@ -350,7 +352,11 @@ const createOrder = async (req, res) => {
       items,
       productIds,
       paymentMethod: requestedPayment,
-      deliveryMethod
+      deliveryMethod,
+      // The customer asks to use their ACE points. Nothing is taken off here: the shop applies
+      // them in ACE Admin after confirming it's really them, so typing someone else's number
+      // shows nothing and spends nothing.
+      pointsRequested: req.body?.usePoints === true
     };
 
     let order;

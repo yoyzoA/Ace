@@ -38,6 +38,14 @@ export const siteConfig = {
   },
   team: [{ name: 'Tony Assal', role: 'Owner' }],
   gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID || '',
+  // ACE points. The rules are applied in ACE Admin (admin-system/admin-backend/lib/points.js);
+  // these values only explain them on the site, so keep the two in step.
+  points: {
+    pointsPerDollar: 1,
+    pointsPerDollarOff: 100,
+    minToSpend: 500,
+    expiryMonths: 12
+  },
   navItems: [
     { label: 'Home', path: '/' },
     { label: 'Products', path: '/products' },

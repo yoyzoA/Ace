@@ -44,7 +44,18 @@ const orderSchema = new mongoose.Schema(
     completedAt: { type: Date },
     // Set in ACE Admin when a pickup order is packed and waiting at the store.
     // The order stays Pending (stock stays held) until it is marked as picked up.
-    readyAt: { type: Date, default: null }
+    readyAt: { type: Date, default: null },
+    // ACE points (see admin-system/admin-backend/lib/points.js). The customer ticks
+    // "use my points" at checkout (pointsRequested); staff apply them in ACE Admin after
+    // confirming it's really that customer, which sets pointsUsed and pointsDiscount (USD)
+    // and lowers the total. pointsEarned is set when the order is completed.
+    // pointsCounted is set once the order's points are settled (earned and spent on
+    // Completed, given back on Cancelled), so they are never counted twice.
+    pointsRequested: { type: Boolean, default: false },
+    pointsUsed: { type: Number, default: 0 },
+    pointsDiscount: { type: Number, default: 0 },
+    pointsEarned: { type: Number, default: 0 },
+    pointsCounted: { type: Boolean, default: false }
   },
   { timestamps: true, versionKey: false }
 );

@@ -14,7 +14,7 @@ const PrivacyPolicy = () => {
 
       <div className="space-y-3">
         <h1 className="page-title">Privacy policy</h1>
-        <p className="text-sm text-muted">Last updated: August 10, 2026.</p>
+        <p className="text-sm text-muted">Last updated: December 23, 2026.</p>
       </div>
 
       <div className="space-y-8 leading-relaxed text-muted">
@@ -33,7 +33,9 @@ const PrivacyPolicy = () => {
           <p>
             We use checkout information to confirm and fulfill your order, and to contact you
             about it. Your email address is only used to send you updates about your order,
-            such as when it is ready for pickup. Analytics data helps us understand how the site is used so we can improve
+            such as when it is ready for pickup. We keep your ACE points
+            balance and its history under the phone number you order with, so you can earn and
+            spend points without an account. Analytics data helps us understand how the site is used so we can improve
             it. We do not sell your personal information.
           </p>
         </section>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Banknote, ImageOff, Lock, MapPin, ShoppingBag, Smartphone, Store, Truck } from 'lucide-react';
+import { Banknote, Gift, ImageOff, Lock, MapPin, ShoppingBag, Smartphone, Store, Truck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { getProducts, placeOrder } from '../services/api';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -25,6 +25,7 @@ const Checkout = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [payment, setPayment] = useState('COD');
   const [method, setMethod] = useState('delivery');
+  const [usePoints, setUsePoints] = useState(false);
   const isPickup = method === 'pickup';
   const [formValues, setFormValues] = useState({
     name: '',
@@ -126,7 +127,8 @@ const Checkout = () => {
           quantity: item.quantity
         })),
         paymentMethod: payment,
-        deliveryMethod: method
+        deliveryMethod: method,
+        usePoints
       };
 
       const response = await placeOrder(payload);
@@ -138,6 +140,9 @@ const Checkout = () => {
       const params = new URLSearchParams();
       if (payment === 'WHISH') params.set('pay', 'whish');
       if (isPickup) params.set('pickup', '1');
+      if (usePoints) params.set('points', '1');
+      const earn = Math.floor(subtotal) * siteConfig.points.pointsPerDollar;
+      if (earn > 0) params.set('earn', String(earn));
       const query = params.toString();
       navigate(`/order-success/${orderId}${query ? `?${query}` : ''}`, { replace: true });
     } catch (submitError) {
@@ -367,6 +372,41 @@ const Checkout = () => {
                 </label>
               ))}
             </div>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="font-display text-xl font-semibold text-ink">ACE points</h2>
+            <label
+              className={`flex cursor-pointer items-start gap-4 rounded-2xl border-2 p-4 transition-colors ${
+                usePoints ? 'border-accent bg-brandSoft/50' : 'border-line hover:border-accent/40'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={usePoints}
+                onChange={(event) => setUsePoints(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-[#014fda]"
+              />
+              <span>
+                <span className="flex items-center gap-2 font-semibold text-ink">
+                  <Gift className="h-4 w-4 text-accent" aria-hidden="true" />
+                  Use my points on this order
+                </span>
+                <span className="mt-0.5 block text-sm text-muted">
+                  When we call to confirm, we check your points and take them off your total. Every{' '}
+                  {siteConfig.points.pointsPerDollarOff} points is $1 off, from {siteConfig.points.minToSpend} points.
+                </span>
+              </span>
+            </label>
+            {subtotal >= 1 ? (
+              <p className="text-sm text-muted">
+                You&apos;ll earn about{' '}
+                <span className="font-semibold text-ink">
+                  {Math.floor(subtotal) * siteConfig.points.pointsPerDollar} points
+                </span>{' '}
+                once this order is delivered or picked up.
+              </p>
+            ) : null}
           </section>
 
           {hasBlockingIssues ? (

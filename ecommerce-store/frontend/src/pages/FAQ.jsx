@@ -17,6 +17,10 @@ const faqs = [
       'Both. At checkout, choose pickup from our store in Batroun, which is free, or delivery for a small fee shown before you order.'
   },
   {
+    question: 'How do ACE points work?',
+    answer: `You earn ${siteConfig.points.pointsPerDollar} point for every $1 you spend on products (delivery fees don't count), once your order is delivered or picked up. Your points belong to the phone number you order with, so no account is needed. Every ${siteConfig.points.pointsPerDollarOff} points is $1 off a future order, from ${siteConfig.points.minToSpend} points. Tick "Use my points" at checkout and we take them off your total when we call to confirm. Points expire ${siteConfig.points.expiryMonths} months after your last completed order.`
+  },
+  {
     question: 'Where are you located?',
     answer: `${siteConfig.location}. See the map and directions on our Contact page.`
   },
