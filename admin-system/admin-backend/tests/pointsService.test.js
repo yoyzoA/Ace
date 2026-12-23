@@ -257,3 +257,59 @@ test('points added by hand need a reason; removing more than is free is refused'
   const after = await points.adjustPoints('03 123 456', -50, 'Mistake');
   assert.equal(after.account.balance, 150);
 });
+
+test('if saving the history fails after the balance changed, the order is never counted twice', async () => {
+  reset();
+  const order = addOrder({ subtotal: 300 });
+  const insertMany = PointsEntry.insertMany;
+  PointsEntry.insertMany = async () => {
+    throw new Error('network dropped');
+  };
+  try {
+    const result = await complete(order);
+    assert.equal(result.historyMissing, true);
+  } finally {
+    PointsEntry.insertMany = insertMany;
+  }
+  assert.equal(account().balance, 300);
+  assert.equal(order.pointsCounted, true);
+  assert.deepEqual(await points.countPastOrders(), { counted: 0, points: 0 });
+  assert.equal(account().balance, 300);
+});
+
+test('if the balance update fails, the order is left for Count past orders', async () => {
+  reset();
+  const order = addOrder({ subtotal: 200 });
+  const updateOne = PointsAccount.updateOne;
+  PointsAccount.updateOne = async () => {
+    throw new Error('network dropped');
+  };
+  try {
+    await assert.rejects(complete(order), /network dropped/);
+  } finally {
+    PointsAccount.updateOne = updateOne;
+  }
+  assert.equal(order.pointsCounted, false);
+  assert.deepEqual(await points.countPastOrders(), { counted: 1, points: 200 });
+  assert.equal(account().balance, 200);
+});
+
+test('two presses at once never hold the same points twice', async () => {
+  reset();
+  accounts.push({ _id: new mongoose.Types.ObjectId(), phone: '9613123456', balance: 500, held: 0, lastEarnedAt: new Date() });
+  const first = addOrder({ subtotal: 50 });
+  const second = addOrder({ subtotal: 50 });
+  const results = await Promise.allSettled([points.usePointsOnOrder(first._id), points.usePointsOnOrder(second._id)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(account().held, 500);
+  assert.equal(first.pointsUsed + second.pointsUsed, 500);
+});
+
+test('Count past orders pressed twice at once counts each order once', async () => {
+  reset();
+  addOrder({ status: 'Completed', completedAt: new Date(), subtotal: 100 });
+  addOrder({ status: 'Completed', completedAt: new Date(), subtotal: 250 });
+  await Promise.all([points.countPastOrders(), points.countPastOrders()]);
+  assert.equal(account().balance, 350);
+  assert.equal(entries.filter((e) => e.kind === 'past-order').length, 2);
+});

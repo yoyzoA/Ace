@@ -168,6 +168,8 @@ const settleOrderPoints = async (order, { pastOrder = false } = {}) => {
 
   const phone = phoneKey(order.customer?.phone);
   const used = order.pointsUsed || 0;
+  // Once the balance has changed, the order must stay counted, or a later count would add it twice.
+  let balanceChanged = false;
 
   try {
     if (!phone) return { counted: true, earned: 0 };
@@ -193,17 +195,26 @@ const settleOrderPoints = async (order, { pastOrder = false } = {}) => {
     };
     if (earned) update.$max = { lastEarnedAt: completedAt };
     await PointsAccount.updateOne({ phone }, update, { upsert: true });
+    balanceChanged = true;
 
-    const entries = [];
-    if (used) entries.push({ phone, kind: 'spend', points: -used, orderId: order._id });
-    if (earned) entries.push({ phone, kind: pastOrder ? 'past-order' : 'earn', points: earned, orderId: order._id });
-    if (entries.length) await PointsEntry.insertMany(entries);
-    await Order.updateOne({ _id: order._id }, { $set: { pointsEarned: earned } });
+    // The balance is right from here on. If writing the history fails, say so but keep the count.
+    try {
+      const entries = [];
+      if (used) entries.push({ phone, kind: 'spend', points: -used, orderId: order._id });
+      if (earned) entries.push({ phone, kind: pastOrder ? 'past-order' : 'earn', points: earned, orderId: order._id });
+      if (entries.length) await PointsEntry.insertMany(entries);
+      await Order.updateOne({ _id: order._id }, { $set: { pointsEarned: earned } });
+    } catch (error) {
+      console.error('Points counted, but their history was not saved for order', String(order._id), error?.message);
+      return { counted: true, earned, spent: used, historyMissing: true };
+    }
 
     return { counted: true, earned, spent: used };
   } catch (error) {
-    // Let it be counted again later (the Customers & points page counts any order left over).
-    await Order.updateOne({ _id: order._id }, { $set: { pointsCounted: false } }).catch(() => {});
+    // Nothing changed yet: let it be counted again later (Count past orders counts any order left over).
+    if (!balanceChanged) {
+      await Order.updateOne({ _id: order._id }, { $set: { pointsCounted: false } }).catch(() => {});
+    }
     throw error;
   }
 };
